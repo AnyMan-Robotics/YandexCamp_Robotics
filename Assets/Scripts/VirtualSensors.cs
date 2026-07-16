@@ -1,0 +1,91 @@
+using Unity.MLAgents;
+using UnityEngine;
+
+/// <summary>
+/// Агрегирует показания физических сенсоров робота (реализация каждого — в Scripts/Sensors/).
+/// Публичный API и сериализованные поля привязок не менялись, чтобы существующие ссылки в
+/// сцене/инспекторе и GetComponent&lt;VirtualSensors&gt;() в других скриптах продолжали работать
+/// без изменений. Числовые параметры сенсоров читаются через Academy.EnvironmentParameters
+/// (пробрасываются из environment_parameters в training_config.yaml для mlagents-learn), но не
+/// в Awake() этого компонента: Awake() строит сенсоры с разумными дефолтами (нужно для
+/// изолированного ручного тестирования без RobotBrain), а актуальные значения из
+/// training_config.yaml применяются позже, одним местом — RobotBrain.Initialize() вызывает
+/// ApplyEnvironmentParameters() при инициализации владеющего сенсорами робота. Порядок первого
+/// обращения к Academy.Instance в сцене при этом не важен — это лениво инициализируемый
+/// синглтон, безопасный для обращения из любого места (см. комментарий в RobotBrain.Initialize()).
+/// </summary>
+public class VirtualSensors : MonoBehaviour
+{
+    [Header("Sensor Anchor Points")]
+    [Tooltip("Точка впереди робота для УЗ-датчика")]
+    [SerializeField] private Transform centerPoint;
+    [Tooltip("Точка слева для ИК-датчика")]
+    [SerializeField] private Transform leftIRPoint;
+    [Tooltip("Точка справа для ИК-датчика")]
+    [SerializeField] private Transform rightIRPoint;
+    [Tooltip("Точка внутри клешни для ИК-датчика мяча")]
+    [SerializeField] private Transform gripperIRPoint;
+    [SerializeField] private string ballTag = "TargetBall"; // Тег мяча, который УЗ должен игнорировать
+
+    // Дефолты — используются, если environment_parameters не передал соответствующий ключ
+    // (например, при ручном тестировании в Editor без mlagents-learn).
+    private float usMaxDistance = 3.0f;
+    private int usRayCount = 5;
+    private float usConeAngle = 30f;
+    private float irObstacleDistance = 0.15f;
+    private float irGripperDistance = 0.08f;
+
+    // Безопасные дефолты на случай обращения к свойствам до Awake (напр. из Awake другого компонента) —
+    // сохраняет то же поведение, что раньше давали инициализаторы автосвойств.
+    private UltrasonicSensor ultrasonicSensor = new UltrasonicSensor();
+    private InfraredObstacleSensor leftIRSensor = new InfraredObstacleSensor();
+    private InfraredObstacleSensor rightIRSensor = new InfraredObstacleSensor();
+    private GripperInfraredSensor gripperIRSensor = new GripperInfraredSensor();
+
+    // Текущие нормализованные и сырые значения датчиков для чтения из других скриптов/ИИ
+    public float USNormalized => ultrasonicSensor.Normalized;
+    public bool LeftIRObstacle => leftIRSensor.ObstacleDetected;
+    public bool RightIRObstacle => rightIRSensor.ObstacleDetected;
+    public bool GripperHasBall => gripperIRSensor.HasBall;
+
+    private void Awake()
+    {
+        // Строим сенсоры с дефолтами, БЕЗ обращения к Academy — на случай, если робот
+        // используется без RobotBrain/ArenaGenerator (например, изолированный ручной тест).
+        RebuildSensors();
+    }
+
+    /// <summary>
+    /// Подтягивает актуальные значения из Academy.EnvironmentParameters и пересоздаёт сенсоры.
+    /// Вызывается RobotBrain.Initialize() — то есть уже после того, как Agent.OnEnable() этого
+    /// же робота штатно инициализировал Academy.
+    /// </summary>
+    public void ApplyEnvironmentParameters()
+    {
+        var envParams = Academy.Instance.EnvironmentParameters;
+        usMaxDistance = envParams.GetWithDefault("sensor_us_max_distance", usMaxDistance);
+        usRayCount = Mathf.RoundToInt(envParams.GetWithDefault("sensor_us_ray_count", usRayCount));
+        usConeAngle = envParams.GetWithDefault("sensor_us_cone_angle", usConeAngle);
+        irObstacleDistance = envParams.GetWithDefault("sensor_ir_obstacle_distance", irObstacleDistance);
+        irGripperDistance = envParams.GetWithDefault("sensor_ir_gripper_distance", irGripperDistance);
+
+        RebuildSensors();
+    }
+
+    private void RebuildSensors()
+    {
+        ultrasonicSensor = new UltrasonicSensor(usMaxDistance, usRayCount, usConeAngle, ballTag);
+        leftIRSensor = new InfraredObstacleSensor(irObstacleDistance);
+        rightIRSensor = new InfraredObstacleSensor(irObstacleDistance);
+        gripperIRSensor = new GripperInfraredSensor(irGripperDistance, ballTag);
+    }
+
+    private void Update()
+    {
+        // Каждый кадр обновляем показания датчиков
+        ultrasonicSensor.Sense(centerPoint);
+        leftIRSensor.Sense(leftIRPoint);
+        rightIRSensor.Sense(rightIRPoint);
+        gripperIRSensor.Sense(gripperIRPoint);
+    }
+}
