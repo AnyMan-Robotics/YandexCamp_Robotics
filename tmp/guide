@@ -1,0 +1,136 @@
+Создал:
+
+- [ROSBridge.cs](/Users/mag/YandexCamp_Robotics/Assets/scripts/ROSBridge.cs)
+- [KeyboardRobotTeleop.cs](/Users/mag/YandexCamp_Robotics/Assets/scripts/KeyboardRobotTeleop.cs)
+
+`/cmd_gripper` нигде не регистрируется и не публикуется, поэтому Unity не может закрыть клешню через эти скрипты.
+
+## Настройка пустой сцены
+
+1. Дождись компиляции Unity.
+2. Создай в Hierarchy:
+
+```text
+Create Empty → RealRobotController
+```
+
+3. Добавь на него:
+
+```text
+ROS Bridge
+Keyboard Robot Teleop
+```
+
+Если сначала добавить `Keyboard Robot Teleop`, компонент `ROS Bridge` добавится автоматически.
+
+## Настройки ROSBridge
+
+Оставь:
+
+```text
+Velocity Topic: /cmd_vel
+Camera Pan Topic: /cmd_camera_pan
+
+Enable Real Motion: выключено
+Enable Camera Commands: выключено
+
+Max Linear Speed: 0.25
+Max Angular Speed: 0.6
+Ema Alpha: 0.8
+Publish Rate Hz: 20
+Watchdog Timeout: 0.5
+```
+
+`Enable Real Motion` специально выключен по умолчанию.
+
+## Настройки KeyboardRobotTeleop
+
+```text
+Keyboard Control Enabled: включено
+Start Armed: выключено
+Require Deadman Key: включено
+Deadman Key: Left Shift
+
+Camera Keyboard Control: выключено
+```
+
+## Первый безопасный тест
+
+Сначала подними гусеницы над поверхностью.
+
+На роботе запусти систему:
+
+```bash
+./start_robot_team1.sh
+```
+
+Затем обязательно отключи автозахват:
+
+```bash
+docker exec xiao_ros_brain pkill -f unity_gripper_ir_team1.py
+```
+
+В Unity проверь:
+
+```text
+Robotics → ROS Settings
+Protocol: ROS1
+IP: адрес робота
+Port: 10000
+Connect On Start: включено
+```
+
+Первый раз запусти сцену с выключенным `Enable Real Motion` и проверь отсутствие ошибок соединения.
+
+Затем останови Play Mode, включи:
+
+```text
+ROS Bridge → Enable Real Motion
+```
+
+и снова запусти сцену.
+
+## Управление
+
+1. Кликни по окну `Game`.
+2. Отпусти WASD.
+3. Нажми `Enter` — управление активируется.
+4. Удерживай `Left Shift` одновременно с WASD:
+
+```text
+Left Shift + W → вперёд
+Left Shift + S → назад
+Left Shift + A → налево
+Left Shift + D → направо
+```
+
+При отпускании `Left Shift` робот немедленно получает нулевую скорость.
+
+Аварийный стоп:
+
+```text
+Escape
+```
+
+После него управление блокируется. Для повторной активации отпусти WASD и нажми `Enter`.
+
+Если A/D работают наоборот, сообщи — добавим настройку инверсии направления.
+
+## Камера
+
+Пока оставь управление камерой выключенным. После проверки движения можно включить одновременно:
+
+```text
+ROS Bridge → Enable Camera Commands
+Keyboard Robot Teleop → Camera Keyboard Control
+```
+
+Тогда при удержании `Left Shift`:
+
+```text
+Q/E → поворот камеры и ультразвукового датчика
+```
+
+## Важное ограничение watchdog
+
+В Unity реализован watchdog `0.5 с`, стоп при потере фокуса, остановке Play Mode и закрытии приложения. Но при полном зависании компьютера или разрыве Wi‑Fi Unity не сможет отправить стоп. Для полной безопасности watchdog также должен работать на Python-стороне робота.
