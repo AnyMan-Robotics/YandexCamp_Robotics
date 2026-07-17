@@ -105,6 +105,8 @@ public sealed class ROSBridge : MonoBehaviour
     public bool IsInitialized => ros != null;
     public bool HasConnectionThread => ros != null && ros.HasConnectionThread;
     public bool HasConnectionError => ros != null && ros.HasConnectionError;
+    public bool DirectJointCommandsEnabled =>
+        manipulator.enableDirectJointTopic;
     public float LastCommandAgeSeconds => hasDriveCommand
         ? Mathf.Max(0f, Time.unscaledTime - lastDriveCommandTime)
         : float.PositiveInfinity;
@@ -338,7 +340,13 @@ public sealed class ROSBridge : MonoBehaviour
     {
         EnsureInitialized();
         ros.Disconnect();
-        ros.Connect(connection.robotIpAddress, connection.port);
+        string ipAddress = connection.overridePrefabSettings
+            ? connection.robotIpAddress.Trim()
+            : ros.RosIPAddress;
+        int port = connection.overridePrefabSettings
+            ? Mathf.Max(1, connection.port)
+            : ros.RosPort;
+        ros.Connect(ipAddress, port);
     }
 
     private void ApplyConnectionSettings()
