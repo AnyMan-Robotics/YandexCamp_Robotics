@@ -1,0 +1,27 @@
+observation_contract: 1
+behavior_name: GFSXBallApproach-v1
+size: 14
+stacked_vectors: 4
+control_frequency_hz: 10
+fields:
+  - {index: 0, name: obstacle_ir_left_clearance, range: [0, 1], missing: 1}
+  - {index: 1, name: obstacle_ir_center_clearance, range: [0, 1], missing: 1}
+  - {index: 2, name: obstacle_ir_right_clearance, range: [0, 1], missing: 1}
+  - {index: 3, name: rotating_long_range_ir_clearance, range: [0, 1], missing: 1}
+  - {index: 4, name: target_ir_in_claw, range: [0, 1], missing: 0}
+  - {index: 5, name: ball_offset_x, range: [-1, 1], missing: 0}
+  - {index: 6, name: ball_confidence, range: [0, 1], missing: 0}
+  - {index: 7, name: ball_visible, range: [0, 1], missing: 0}
+  - {index: 8, name: last_ball_direction, range: [-1, 1], missing: 0}
+  - {index: 9, name: time_since_ball_seen, range: [0, 1], missing: 1}
+  - {index: 10, name: sensor_head_yaw, range: [-1, 1], missing: 0}
+  - {index: 11, name: previous_throttle, range: [-1, 1], missing: 0}
+  - {index: 12, name: previous_steering, range: [-1, 1], missing: 0}
+  - {index: 13, name: previous_head_command, range: [-1, 1], missing: 0}
+forbidden_policy_inputs:
+  - unity_world_position
+  - unity_heading
+  - rigidbody_velocity
+  - exact_ground_truth_ball_distance
+  - held_ball
+  - gripper_joint_state

@@ -6,11 +6,23 @@ public sealed class GripperController : MonoBehaviour
     public Transform holdPoint;
     public string targetBallTag = "TargetBall";
     [Min(0.01f)] public float fallbackGrabRadius = 0.12f;
-    public bool autoGrabWhenDetected = true;
-    public bool enableKeyboardTest = true;
+    public bool autoGrabWhenDetected = false;
+
+    [Header("Stable hold confirmation")]
+    [Min(0.05f)] public float requiredStableHoldTime = 0.5f;
+    [Min(0.001f)] public float maxHoldPointError = 0.03f;
+
+    [Header("Testing")]
+    public bool enableKeyboardTest = false;
 
     public bool IsClosed { get; private set; }
     public GameObject HeldBall { get; private set; }
+    public float StableHoldTime { get; private set; }
+    public float StableHoldProgress => Mathf.Clamp01(
+        StableHoldTime / Mathf.Max(0.05f, requiredStableHoldTime));
+    public bool IsHoldingBallStable =>
+        HeldBall != null &&
+        StableHoldTime + 0.0001f >= requiredStableHoldTime;
 
     private Rigidbody heldRigidbody;
     private Collider[] heldColliders;
@@ -45,11 +57,9 @@ public sealed class GripperController : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (IsClosed && autoGrabWhenDetected && HeldBall == null)
-        {
-            TryGrabDetectedBall();
-        }
+        UpdateStableHoldTimer();
     }
+
 
     public void SetClosed(bool closed)
     {
@@ -96,6 +106,8 @@ public sealed class GripperController : MonoBehaviour
 
     public void ReleaseBall()
     {
+        StableHoldTime = 0f;
+
         if (HeldBall == null)
         {
             return;
@@ -108,6 +120,8 @@ public sealed class GripperController : MonoBehaviour
         {
             heldRigidbody.isKinematic = originalIsKinematic;
             heldRigidbody.useGravity = originalUseGravity;
+            heldRigidbody.linearVelocity = Vector3.zero;
+            heldRigidbody.angularVelocity = Vector3.zero;
         }
 
         for (int i = 0; i < heldColliders.Length; i++)
@@ -129,6 +143,7 @@ public sealed class GripperController : MonoBehaviour
     private void GrabBall(GameObject ball)
     {
         HeldBall = ball;
+        StableHoldTime = 0f;
         originalParent = ball.transform.parent;
         originalLocalScale = ball.transform.localScale;
         heldRigidbody = ball.GetComponent<Rigidbody>();
@@ -145,14 +160,43 @@ public sealed class GripperController : MonoBehaviour
         {
             originalIsKinematic = heldRigidbody.isKinematic;
             originalUseGravity = heldRigidbody.useGravity;
+            heldRigidbody.linearVelocity = Vector3.zero;
+            heldRigidbody.angularVelocity = Vector3.zero;
             heldRigidbody.isKinematic = true;
             heldRigidbody.useGravity = false;
         }
 
-        // The rover is intentionally scaled to real-world dimensions. Preserve the
-        // ball's world scale while parenting it under the scaled gripper hierarchy.
+        // Preserve world scale under the rover's imported model scale.
         ball.transform.SetParent(holdPoint, true);
         ball.transform.SetPositionAndRotation(holdPoint.position, holdPoint.rotation);
+    }
+
+    private void OnValidate()
+    {
+        fallbackGrabRadius = Mathf.Max(0.01f, fallbackGrabRadius);
+        requiredStableHoldTime = Mathf.Max(0.05f, requiredStableHoldTime);
+        maxHoldPointError = Mathf.Max(0.001f, maxHoldPointError);
+    }
+
+    private void UpdateStableHoldTimer()
+    {
+        if (HeldBall == null || holdPoint == null)
+        {
+            StableHoldTime = 0f;
+            return;
+        }
+
+        float holdError = Vector3.Distance(
+            HeldBall.transform.position,
+            holdPoint.position);
+        if (holdError <= maxHoldPointError)
+        {
+            StableHoldTime += Time.fixedDeltaTime;
+        }
+        else
+        {
+            StableHoldTime = 0f;
+        }
     }
 
     private GameObject FindNearestBall()

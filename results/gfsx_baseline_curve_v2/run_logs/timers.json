@@ -1,0 +1,572 @@
+{
+    "name": "root",
+    "gauges": {
+        "GFSXBallApproach-v1.Policy.Entropy.mean": {
+            "value": 1.1705782413482666,
+            "min": 1.1705782413482666,
+            "max": 1.4189382791519165,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.Policy.Entropy.sum": {
+            "value": 11614.4775390625,
+            "min": 11587.20703125,
+            "max": 14701.62890625,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.reward.living.mean": {
+            "value": -3.999998443759978e-05,
+            "min": -3.999998443759978e-05,
+            "max": -3.999998443759978e-05,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.reward.living.sum": {
+            "value": -1.984399227949325,
+            "min": -2.0945991850749124,
+            "max": -1.9617992367420811,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.reward.detection.mean": {
+            "value": 0.019999999552965164,
+            "min": 0.019999999552965164,
+            "max": 0.019999999552965164,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.reward.detection.sum": {
+            "value": 0.17999999597668648,
+            "min": 0.07999999821186066,
+            "max": 0.23999999463558197,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.metrics.time_to_first_detection_seconds.mean": {
+            "value": 7.024956597222222,
+            "min": 4.883029513888889,
+            "max": 34.879981994628906,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.metrics.time_to_first_detection_seconds.sum": {
+            "value": 63.224609375,
+            "min": 43.947265625,
+            "max": 286.7799377441406,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.reward.alignment.mean": {
+            "value": 0.00026369073887455634,
+            "min": 0.0001689574970444181,
+            "max": 0.0002720563930445515,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.reward.alignment.sum": {
+            "value": 11.876103497432268,
+            "min": 0.8231609256004049,
+            "max": 12.505032278615545,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.reward.speed_tracking.mean": {
+            "value": 0.00012007913488839128,
+            "min": 3.927931684535863e-05,
+            "max": 0.00012306197281792294,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.reward.speed_tracking.sum": {
+            "value": 5.408124077103366,
+            "min": 0.19136883167058727,
+            "max": 5.609574642656526,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.reward.action_smoothness.mean": {
+            "value": -0.005368632730133245,
+            "min": -0.007535610498191583,
+            "max": -0.005368632730133245,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.reward.action_smoothness.sum": {
+            "value": -53.26757394838205,
+            "min": -76.51966597962746,
+            "max": -53.26757394838205,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.reward.physical_smoothness.mean": {
+            "value": -4.310356964034532e-05,
+            "min": -5.312318598570693e-05,
+            "max": -1.341896841923352e-09,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.reward.physical_smoothness.sum": {
+            "value": -2.1383680898575315,
+            "min": -2.636503720470635,
+            "max": -6.722903178035994e-05,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.reward.progress.mean": {
+            "value": 8.547974163650016e-05,
+            "min": -0.00014623673958325136,
+            "max": 0.0001091488194282403,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.reward.progress.sum": {
+            "value": 4.235606677830219,
+            "min": -7.173935733735561,
+            "max": 5.467810109257698,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.environment.curriculum_stage.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.environment.curriculum_stage.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.reward.collision.mean": {
+            "value": -0.15000000596046448,
+            "min": -0.15000000596046448,
+            "max": -0.15000000596046448,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.reward.collision.sum": {
+            "value": -12.75000050663948,
+            "min": -46.80000185966492,
+            "max": -2.7000001072883606,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.metrics.collision.mean": {
+            "value": 1.0,
+            "min": 1.0,
+            "max": 1.0,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.metrics.collision.sum": {
+            "value": 85.0,
+            "min": 18.0,
+            "max": 312.0,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.reward.long_range_ir_alignment.mean": {
+            "value": 0.0001894355638045741,
+            "min": 1.927577513806028e-05,
+            "max": 0.00019885587523752786,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.reward.long_range_ir_alignment.sum": {
+            "value": 1.758340903234057,
+            "min": 0.011796774384492892,
+            "max": 2.698560190059652,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.reward.search.mean": {
+            "value": -7.999996887519956e-05,
+            "min": -7.999996887519956e-05,
+            "max": -7.999996887519956e-05,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.reward.search.sum": {
+            "value": -0.3654398578219116,
+            "min": -3.6442385821719654,
+            "max": -0.27895989146782085,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.metrics.false_target_ir_signal.mean": {
+            "value": 1.0,
+            "min": 1.0,
+            "max": 1.0,
+            "count": 90
+        },
+        "GFSXBallApproach-v1.metrics.false_target_ir_signal.sum": {
+            "value": 105.0,
+            "min": 6.0,
+            "max": 2713.0,
+            "count": 90
+        },
+        "GFSXBallApproach-v1.reward.target_ir_detection.mean": {
+            "value": 0.15000000596046448,
+            "min": 0.15000000596046448,
+            "max": 0.15000000596046448,
+            "count": 2
+        },
+        "GFSXBallApproach-v1.reward.target_ir_detection.sum": {
+            "value": 0.15000000596046448,
+            "min": 0.15000000596046448,
+            "max": 0.30000001192092896,
+            "count": 2
+        },
+        "GFSXBallApproach-v1.metrics.time_to_target_ir_seconds.mean": {
+            "value": 94.2799072265625,
+            "min": 14.749995231628418,
+            "max": 94.2799072265625,
+            "count": 2
+        },
+        "GFSXBallApproach-v1.metrics.time_to_target_ir_seconds.sum": {
+            "value": 94.2799072265625,
+            "min": 29.499990463256836,
+            "max": 94.2799072265625,
+            "count": 2
+        },
+        "GFSXBallApproach-v1.Step.mean": {
+            "value": 999994.0,
+            "min": 9792.0,
+            "max": 999994.0,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.Step.sum": {
+            "value": 999994.0,
+            "min": 9792.0,
+            "max": 999994.0,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.Policy.ExtrinsicValueEstimate.mean": {
+            "value": -0.4969162940979004,
+            "min": -0.706630289554596,
+            "max": 0.1523217260837555,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.Policy.ExtrinsicValueEstimate.sum": {
+            "value": -19.876651763916016,
+            "min": -28.26521110534668,
+            "max": 6.092868804931641,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.Environment.EpisodeLength.mean": {
+            "value": 999.0,
+            "min": 994.0909090909091,
+            "max": 999.0,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.Environment.EpisodeLength.sum": {
+            "value": 9990.0,
+            "min": 7992.0,
+            "max": 11988.0,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.Environment.CumulativeReward.mean": {
+            "value": -4.698639028602177,
+            "min": -9.515231165018948,
+            "max": -4.573616369204088,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.Environment.CumulativeReward.sum": {
+            "value": -42.287751257419586,
+            "min": -104.66754281520844,
+            "max": -42.16972517967224,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.Policy.ExtrinsicReward.mean": {
+            "value": -4.698639028602177,
+            "min": -9.515231165018948,
+            "max": -4.573616369204088,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.Policy.ExtrinsicReward.sum": {
+            "value": -42.287751257419586,
+            "min": -104.66754281520844,
+            "max": -42.16972517967224,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.IsTraining.mean": {
+            "value": 1.0,
+            "min": 1.0,
+            "max": 1.0,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.IsTraining.sum": {
+            "value": 1.0,
+            "min": 1.0,
+            "max": 1.0,
+            "count": 100
+        },
+        "GFSXBallApproach-v1.reward.obstacle.mean": {
+            "value": -9.647035949456039e-06,
+            "min": -0.00019898493734444856,
+            "max": -6.587193773216746e-06,
+            "count": 90
+        },
+        "GFSXBallApproach-v1.reward.obstacle.sum": {
+            "value": -4.82351797472802e-05,
+            "min": -0.08671263952601826,
+            "max": -1.649331534281373e-05,
+            "count": 90
+        },
+        "GFSXBallApproach-v1.Losses.PolicyLoss.mean": {
+            "value": 0.02446724786229121,
+            "min": 0.01795230223312198,
+            "max": 0.03078334601595998,
+            "count": 48
+        },
+        "GFSXBallApproach-v1.Losses.PolicyLoss.sum": {
+            "value": 0.02446724786229121,
+            "min": 0.01795230223312198,
+            "max": 0.03078334601595998,
+            "count": 48
+        },
+        "GFSXBallApproach-v1.Losses.ValueLoss.mean": {
+            "value": 0.00447762548768272,
+            "min": 0.0034874763999444744,
+            "max": 0.04515537563711405,
+            "count": 48
+        },
+        "GFSXBallApproach-v1.Losses.ValueLoss.sum": {
+            "value": 0.00447762548768272,
+            "min": 0.0034874763999444744,
+            "max": 0.04515537563711405,
+            "count": 48
+        },
+        "GFSXBallApproach-v1.Policy.LearningRate.mean": {
+            "value": 4.509098496999995e-06,
+            "min": 4.509098496999995e-06,
+            "max": 0.00029384640205119985,
+            "count": 48
+        },
+        "GFSXBallApproach-v1.Policy.LearningRate.sum": {
+            "value": 4.509098496999995e-06,
+            "min": 4.509098496999995e-06,
+            "max": 0.00029384640205119985,
+            "count": 48
+        },
+        "GFSXBallApproach-v1.Policy.Epsilon.mean": {
+            "value": 0.10150300000000002,
+            "min": 0.10150300000000002,
+            "max": 0.19794880000000006,
+            "count": 48
+        },
+        "GFSXBallApproach-v1.Policy.Epsilon.sum": {
+            "value": 0.10150300000000002,
+            "min": 0.10150300000000002,
+            "max": 0.19794880000000006,
+            "count": 48
+        },
+        "GFSXBallApproach-v1.Policy.Beta.mean": {
+            "value": 8.499969999999996e-05,
+            "min": 8.499969999999996e-05,
+            "max": 0.004897645120000002,
+            "count": 48
+        },
+        "GFSXBallApproach-v1.Policy.Beta.sum": {
+            "value": 8.499969999999996e-05,
+            "min": 8.499969999999996e-05,
+            "max": 0.004897645120000002,
+            "count": 48
+        },
+        "GFSXBallApproach-v1.reward.success.mean": {
+            "value": 5.0,
+            "min": 5.0,
+            "max": 5.0,
+            "count": 1
+        },
+        "GFSXBallApproach-v1.reward.success.sum": {
+            "value": 5.0,
+            "min": 5.0,
+            "max": 5.0,
+            "count": 1
+        },
+        "GFSXBallApproach-v1.metrics.success.mean": {
+            "value": 1.0,
+            "min": 1.0,
+            "max": 1.0,
+            "count": 1
+        },
+        "GFSXBallApproach-v1.metrics.success.sum": {
+            "value": 1.0,
+            "min": 1.0,
+            "max": 1.0,
+            "count": 1
+        },
+        "GFSXBallApproach-v1.metrics.episode_duration_seconds.mean": {
+            "value": 94.5599365234375,
+            "min": 94.5599365234375,
+            "max": 94.5599365234375,
+            "count": 1
+        },
+        "GFSXBallApproach-v1.metrics.episode_duration_seconds.sum": {
+            "value": 94.5599365234375,
+            "min": 94.5599365234375,
+            "max": 94.5599365234375,
+            "count": 1
+        },
+        "GFSXBallApproach-v1.metrics.termination.Success.mean": {
+            "value": 1.0,
+            "min": 1.0,
+            "max": 1.0,
+            "count": 1
+        },
+        "GFSXBallApproach-v1.metrics.termination.Success.sum": {
+            "value": 1.0,
+            "min": 1.0,
+            "max": 1.0,
+            "count": 1
+        }
+    },
+    "metadata": {
+        "timer_format_version": "0.1.0",
+        "start_time_seconds": "1784208792",
+        "python_version": "3.10.12 | packaged by conda-forge | (main, Jun 23 2023, 22:41:52) [Clang 15.0.7 ]",
+        "command_line_arguments": "/opt/homebrew/Caskroom/miniconda/base/envs/mlagents/bin/mlagents-learn config_baseline.yaml --run-id=gfsx_baseline_curve_v2 --env=Build/GFSX_Simulator.app --num-envs=4 --no-graphics",
+        "mlagents_version": "1.1.0",
+        "mlagents_envs_version": "1.1.0",
+        "communication_protocol_version": "1.5.0",
+        "pytorch_version": "2.1.1",
+        "numpy_version": "1.23.5",
+        "end_time_seconds": "1784209540"
+    },
+    "total": 748.4623303339977,
+    "count": 1,
+    "self": 2.2900010840021423,
+    "children": {
+        "run_training.setup": {
+            "total": 0.022159000000101514,
+            "count": 1,
+            "self": 0.022159000000101514
+        },
+        "TrainerController.start_learning": {
+            "total": 746.1501702499954,
+            "count": 1,
+            "self": 6.623032052033523,
+            "children": {
+                "TrainerController._reset_env": {
+                    "total": 1.754833792001591,
+                    "count": 1,
+                    "self": 1.754833792001591
+                },
+                "TrainerController.advance": {
+                    "total": 737.7426557809595,
+                    "count": 929019,
+                    "self": 7.41906527831452,
+                    "children": {
+                        "env_step": {
+                            "total": 635.757201203749,
+                            "count": 929019,
+                            "self": 440.7468792796353,
+                            "children": {
+                                "SubprocessEnvManager._take_step": {
+                                    "total": 189.85263840603147,
+                                    "count": 1000685,
+                                    "self": 15.924545309237146,
+                                    "children": {
+                                        "TorchPolicy.evaluate": {
+                                            "total": 173.92809309679433,
+                                            "count": 1000455,
+                                            "self": 173.92809309679433
+                                        }
+                                    }
+                                },
+                                "workers": {
+                                    "total": 5.1576835180821945,
+                                    "count": 929019,
+                                    "self": 0.0,
+                                    "children": {
+                                        "worker_root": {
+                                            "total": 2964.914717301028,
+                                            "count": 1000682,
+                                            "is_parallel": true,
+                                            "self": 1038.44097010322,
+                                            "children": {
+                                                "steps_from_proto": {
+                                                    "total": 0.0007151680110837333,
+                                                    "count": 4,
+                                                    "is_parallel": true,
+                                                    "self": 0.00020771100389538333,
+                                                    "children": {
+                                                        "_process_rank_one_or_two_observation": {
+                                                            "total": 0.00050745700718835,
+                                                            "count": 8,
+                                                            "is_parallel": true,
+                                                            "self": 0.00050745700718835
+                                                        }
+                                                    }
+                                                },
+                                                "UnityEnvironment.step": {
+                                                    "total": 1926.4730320297967,
+                                                    "count": 1000682,
+                                                    "is_parallel": true,
+                                                    "self": 126.82455123022373,
+                                                    "children": {
+                                                        "UnityEnvironment._generate_step_input": {
+                                                            "total": 68.96068126783211,
+                                                            "count": 1000682,
+                                                            "is_parallel": true,
+                                                            "self": 68.96068126783211
+                                                        },
+                                                        "communicator.exchange": {
+                                                            "total": 1663.4070696244307,
+                                                            "count": 1000682,
+                                                            "is_parallel": true,
+                                                            "self": 1663.4070696244307
+                                                        },
+                                                        "steps_from_proto": {
+                                                            "total": 67.28072990731016,
+                                                            "count": 1000682,
+                                                            "is_parallel": true,
+                                                            "self": 33.2282598535312,
+                                                            "children": {
+                                                                "_process_rank_one_or_two_observation": {
+                                                                    "total": 34.05247005377896,
+                                                                    "count": 2001364,
+                                                                    "is_parallel": true,
+                                                                    "self": 34.05247005377896
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "trainer_advance": {
+                            "total": 94.56638929889596,
+                            "count": 929019,
+                            "self": 7.216332990305091,
+                            "children": {
+                                "process_trajectory": {
+                                    "total": 25.59952755655104,
+                                    "count": 929019,
+                                    "self": 25.406431681563845,
+                                    "children": {
+                                        "RLTrainer._checkpoint": {
+                                            "total": 0.19309587498719338,
+                                            "count": 10,
+                                            "self": 0.19309587498719338
+                                        }
+                                    }
+                                },
+                                "_update_policy": {
+                                    "total": 61.75052875203983,
+                                    "count": 48,
+                                    "self": 43.42797132241685,
+                                    "children": {
+                                        "TorchPPOOptimizer.update": {
+                                            "total": 18.322557429622975,
+                                            "count": 2880,
+                                            "self": 18.322557429622975
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "trainer_threads": {
+                    "total": 2.9199873097240925e-07,
+                    "count": 1,
+                    "self": 2.9199873097240925e-07
+                },
+                "TrainerController._save_models": {
+                    "total": 0.02964833300211467,
+                    "count": 1,
+                    "self": 0.0006149170076241717,
+                    "children": {
+                        "RLTrainer._checkpoint": {
+                            "total": 0.029033415994490497,
+                            "count": 1,
+                            "self": 0.029033415994490497
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

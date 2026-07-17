@@ -1,0 +1,109 @@
+contract: robot_hardware
+version: 1
+status: frozen_interface_provisional_calibration
+robot: XiaoR_GFS-X_AI_Raspberry_Pi_4B
+units:
+  distance: meter
+  angle: degree
+  time: second
+  normalized_clearance: "0=contact_or_near, 1=no_hit_at_max_range"
+simulation:
+  unity_units_per_meter: 4.0
+  reason: stable_physics_for_small_ball_and_compound_rover
+geometry:
+  body_width_m: 0.15
+  body_length_m: 0.265
+  body_height_to_camera_mount_m: 0.15
+  camera_extra_height_m: 0.08
+  gripper_length_m: 0.20
+  target_ball_diameter_m: 0.05
+camera:
+  mount: shared_pan_head_with_long_range_ir
+  resolution_px: [640, 480]
+  capture_fps: 30
+  horizontal_fov_deg: 40.0
+  vertical_fov_deg: 30.5
+  head_range_deg: [-180.0, 180.0]
+  provisional_head_max_speed_deg_s: 90.0
+  provisional_head_acceleration_deg_s2: 360.0
+  provisional_command_latency_s: 0.05
+  provisional_backlash_deg: 1.5
+yolo:
+  execution_host: raspberry_pi_on_robot
+  model_family: standard_yolo_detector
+  target_class: red_ball
+  input_resolution_px: [640, 480]
+  provisional_inference_hz: 15
+  provisional_end_to_end_latency_s: 0.08
+  outputs:
+    - capture_timestamp_s
+    - publish_timestamp_s
+    - visible
+    - target_class
+    - confidence
+    - horizontal_offset
+    - vertical_offset
+    - bbox_width
+    - bbox_height
+  distance_rule: yolo_bbox_is_not_used_as_a_range_sensor
+range_sensors:
+  short_ir_left:
+    physical_range_m: [0.0, 0.20]
+    exported_format: normalized_clearance
+    provisional_update_hz: 20
+    provisional_latency_s: 0.04
+    missing_value: 1.0
+  short_ir_center:
+    physical_range_m: [0.0, 0.20]
+    exported_format: normalized_clearance
+    provisional_update_hz: 20
+    provisional_latency_s: 0.04
+    missing_value: 1.0
+  short_ir_right:
+    physical_range_m: [0.0, 0.20]
+    exported_format: normalized_clearance
+    provisional_update_hz: 20
+    provisional_latency_s: 0.04
+    missing_value: 1.0
+  rotating_long_range_ir:
+    physical_range_m: [0.0, 2.0]
+    field_of_view_deg: 30.0
+    mount: camera_head
+    exported_format: normalized_clearance
+    provisional_update_hz: 20
+    provisional_latency_s: 0.05
+    missing_value: 1.0
+  target_ir_in_claw:
+    physical_range_m: [0.0, 0.08]
+    exported_format: binary
+    update_hz: 20
+    stable_confirmation_s: 0.30
+    missing_value: 0
+localization:
+  encoders: false
+  imu: false
+  odometry: false
+  slam: false
+  policy_position_or_heading_inputs: false
+actuators:
+  control_hz: 10
+  motor_interface: cmd_vel_to_pwm_bridge
+  maximum_linear_speed_m_s: 0.25
+  provisional_maximum_angular_speed_deg_s: 90.0
+  motor_pwm_percent: [-100.0, 100.0]
+  motor_dead_zone_percent: 10.0
+  minimum_moving_pwm_percent: 35.0
+  maximum_pwm_rate_percent_s: 750.0
+  head_command: normalized_yaw_velocity
+  gripper_controlled_by_policy: false
+missing_and_stale_data:
+  maximum_range_packet_age_s: 0.35
+  maximum_target_lock_age_s: 0.50
+  stale_obstacle_packet_action: stop
+  stale_inference_action: stop
+calibration_required_before_long_run:
+  - measure_each_ir_latency_noise_dropout_and_material_dependence
+  - measure_camera_and_yolo_latency_distribution
+  - measure_head_speed_acceleration_backlash_and_command_latency
+  - identify_left_and_right_motor_step_response_on_real_floor
+  - confirm_claw_ir_height_and_range_with_the_5_cm_ball

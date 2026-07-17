@@ -1,0 +1,15 @@
+action_contract: 1
+type: continuous
+size: 3
+control_frequency_hz: 10
+actions:
+  - {index: 0, name: throttle, range: [-1, 1], output: cmd_vel_linear_x}
+  - {index: 1, name: body_steering, range: [-1, 1], output: cmd_vel_angular_z}
+  - {index: 2, name: sensor_head_yaw, range: [-1, 1], output: cmd_camera_pan_velocity}
+discrete_branches: []
+safety:
+  independent_from_policy: true
+  stale_range_packet: stop
+  inference_watchdog: stop
+  emergency_stop_priority: highest
+  manual_override_priority: higher_than_policy

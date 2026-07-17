@@ -29,6 +29,10 @@ public sealed class RoverArmController : MonoBehaviour
     [Min(0f)] public float jawDamper = 10f;
     [Range(0f, 35f)] public float jawCloseAngle = 20f;
 
+    [Header("Fixed forward mount")]
+    [Tooltip("Keeps the arm and open gripper rigidly attached to the rover. No arm physics or gravity is created.")]
+    public bool fixedForwardMount = true;
+
     [Header("Keyboard test")]
     [Tooltip("U/J: shoulder, I/K: elbow, O/L: wrist. 1/2/3: presets. G/H: close/open gripper.")]
     public bool enableKeyboardTest = true;
@@ -49,12 +53,18 @@ public sealed class RoverArmController : MonoBehaviour
 
     private void Start()
     {
+        if (fixedForwardMount)
+        {
+            ConfigureFixedMount();
+            return;
+        }
+
         ConfigurePhysicalRig();
     }
 
     private void Update()
     {
-        if (!enableKeyboardTest || !IsConfigured)
+        if (fixedForwardMount || !enableKeyboardTest || !IsConfigured)
         {
             return;
         }
@@ -90,7 +100,7 @@ public sealed class RoverArmController : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (!IsConfigured)
+        if (fixedForwardMount || !IsConfigured)
         {
             return;
         }
@@ -145,11 +155,77 @@ public sealed class RoverArmController : MonoBehaviour
 
     public void SetGripperClosed(bool closed)
     {
+        if (fixedForwardMount)
+        {
+            gripperClosed = false;
+            if (gripperController != null)
+            {
+                                gripperController.autoGrabWhenDetected = false;
+                if (!closed)
+                {
+                    gripperController.OpenGripper();
+                }
+            }
+            return;
+        }
+
         gripperClosed = closed;
         if (gripperController != null)
         {
             gripperController.SetClosed(closed);
         }
+    }
+
+    private void ConfigureFixedMount()
+    {
+        ResolveReferences();
+        if (shoulder == null || elbow == null || wrist == null ||
+            leftJaw == null || rightJaw == null)
+        {
+            Debug.LogError("Fixed rover gripper could not be configured: one or more named parts are missing.", this);
+            return;
+        }
+
+        Transform[] fixedParts = { shoulder, elbow, wrist, leftJaw, rightJaw };
+        foreach (Transform part in fixedParts)
+        {
+            Rigidbody body = part.GetComponent<Rigidbody>();
+            if (body != null)
+            {
+                body.linearVelocity = Vector3.zero;
+                body.angularVelocity = Vector3.zero;
+                body.useGravity = false;
+                body.isKinematic = true;
+                body.constraints = RigidbodyConstraints.FreezeAll;
+            }
+
+            Joint[] joints = part.GetComponents<Joint>();
+            foreach (Joint joint in joints)
+            {
+                Destroy(joint);
+            }
+        }
+
+        Transform gripperRoot = leftJaw.parent != null && leftJaw.parent == rightJaw.parent
+            ? leftJaw.parent
+            : wrist;
+        if (holdPoint != null)
+        {
+            holdPoint.SetParent(gripperRoot, true);
+        }
+        if (gripperSensorPoint != null)
+        {
+            gripperSensorPoint.SetParent(gripperRoot, true);
+        }
+
+        SetJointTargets(0f, 0f, 0f);
+        gripperClosed = false;
+        if (gripperController != null)
+        {
+                        gripperController.autoGrabWhenDetected = false;
+            gripperController.OpenGripper();
+        }
+        IsConfigured = true;
     }
 
     private void ConfigurePhysicalRig()
@@ -285,7 +361,7 @@ public sealed class RoverArmController : MonoBehaviour
         }
         if (gripperSensorPoint == null)
         {
-            gripperSensorPoint = FindDescendant(transform, "GripperIRPoint");
+            gripperSensorPoint = FindDescendant(transform, "TargetIrInClawPoint");
         }
         if (gripperController == null)
         {

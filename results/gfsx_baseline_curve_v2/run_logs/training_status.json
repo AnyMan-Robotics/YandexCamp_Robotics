@@ -1,0 +1,65 @@
+{
+    "GFSXBallApproach-v1": {
+        "checkpoints": [
+            {
+                "steps": 699994,
+                "file_path": "results/gfsx_baseline_curve_v2/GFSXBallApproach-v1/GFSXBallApproach-v1-699994.onnx",
+                "reward": -5.069429993629456,
+                "creation_time": 1784209324.065852,
+                "auxillary_file_paths": [
+                    "results/gfsx_baseline_curve_v2/GFSXBallApproach-v1/GFSXBallApproach-v1-699994.pt"
+                ]
+            },
+            {
+                "steps": 799994,
+                "file_path": "results/gfsx_baseline_curve_v2/GFSXBallApproach-v1/GFSXBallApproach-v1-799994.onnx",
+                "reward": -5.007107435166835,
+                "creation_time": 1784209396.555605,
+                "auxillary_file_paths": [
+                    "results/gfsx_baseline_curve_v2/GFSXBallApproach-v1/GFSXBallApproach-v1-799994.pt"
+                ]
+            },
+            {
+                "steps": 899994,
+                "file_path": "results/gfsx_baseline_curve_v2/GFSXBallApproach-v1/GFSXBallApproach-v1-899994.onnx",
+                "reward": -4.832974221557379,
+                "creation_time": 1784209466.60018,
+                "auxillary_file_paths": [
+                    "results/gfsx_baseline_curve_v2/GFSXBallApproach-v1/GFSXBallApproach-v1-899994.pt"
+                ]
+            },
+            {
+                "steps": 999994,
+                "file_path": "results/gfsx_baseline_curve_v2/GFSXBallApproach-v1/GFSXBallApproach-v1-999994.onnx",
+                "reward": -4.812994071415493,
+                "creation_time": 1784209538.266932,
+                "auxillary_file_paths": [
+                    "results/gfsx_baseline_curve_v2/GFSXBallApproach-v1/GFSXBallApproach-v1-999994.pt"
+                ]
+            },
+            {
+                "steps": 1000226,
+                "file_path": "results/gfsx_baseline_curve_v2/GFSXBallApproach-v1/GFSXBallApproach-v1-1000226.onnx",
+                "reward": -4.832856806119283,
+                "creation_time": 1784209538.2998421,
+                "auxillary_file_paths": [
+                    "results/gfsx_baseline_curve_v2/GFSXBallApproach-v1/GFSXBallApproach-v1-1000226.pt"
+                ]
+            }
+        ],
+        "final_checkpoint": {
+            "steps": 1000226,
+            "file_path": "results/gfsx_baseline_curve_v2/GFSXBallApproach-v1.onnx",
+            "reward": -4.832856806119283,
+            "creation_time": 1784209538.2998421,
+            "auxillary_file_paths": [
+                "results/gfsx_baseline_curve_v2/GFSXBallApproach-v1/GFSXBallApproach-v1-1000226.pt"
+            ]
+        }
+    },
+    "metadata": {
+        "stats_format_version": "0.3.0",
+        "mlagents_version": "1.1.0",
+        "torch_version": "2.1.1"
+    }
+}
