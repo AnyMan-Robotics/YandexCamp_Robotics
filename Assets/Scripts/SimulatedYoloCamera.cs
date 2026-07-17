@@ -11,6 +11,7 @@ public class SimulatedYoloCamera : MonoBehaviour
     [Header("Camera Simulation Settings")]
     [SerializeField] private float maxViewDistance = 2.0f;
     [SerializeField] private float horizontalFov = 40f;
+    [SerializeField] private float verticalFov = 30f;
 
     private Camera cam;
     private Rigidbody ownRigidbody;
@@ -76,10 +77,20 @@ public class SimulatedYoloCamera : MonoBehaviour
         bool inFrontOfCamera = viewportPoint.z > 0f;
         float rawHorizontalAngle = (viewportPoint.x - 0.5f) * 2f; // -1 слева .. +1 справа
 
-        // 2. Проверка конуса обзора (hFOV) в горизонтальной плоскости
+        // 2. Проверка конуса обзора отдельно по горизонтали (hFOV) и вертикали (vFOV) — раньше
+        // проверялась только горизонтальная проекция (Vector3.ProjectOnPlane(toBall, transform.up)),
+        // из-за чего вертикальная составляющая направления на мяч отбрасывалась ещё до расчёта
+        // угла: мяч, оказавшийся прямо под камерой (например, вплотную к роботу, у самых гусениц),
+        // проходил горизонтальную проверку и считался видимым, хотя физически он ниже поля зрения.
         Vector3 flatToBall = Vector3.ProjectOnPlane(toBall, transform.up);
-        float angleFromForward = Vector3.Angle(transform.forward, flatToBall);
-        bool inFov = inFrontOfCamera && angleFromForward <= horizontalFov / 2f;
+        float horizontalAngleFromForward = Vector3.Angle(transform.forward, flatToBall);
+
+        Vector3 verticalToBall = Vector3.ProjectOnPlane(toBall, transform.right);
+        float verticalAngleFromForward = Vector3.Angle(transform.forward, verticalToBall);
+
+        bool inFov = inFrontOfCamera
+            && horizontalAngleFromForward <= horizontalFov / 2f
+            && verticalAngleFromForward <= verticalFov / 2f;
 
         // 3. Проверка дальности
         bool inRange = distance <= maxViewDistance;

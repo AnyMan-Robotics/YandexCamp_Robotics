@@ -18,7 +18,7 @@ public class TrackController : MonoBehaviour
     [SerializeField] private float speedToPwmCoeff = 200f;     // Коэффициент перевода из м/с в % PWM
 
     private Rigidbody rb;
-    
+
     // Входные команды (сохраняются для FixedUpdate)
     private float inputGas = 0f;
     private float inputSteer = 0f;
@@ -26,6 +26,22 @@ public class TrackController : MonoBehaviour
     // Текущие сглаженные значения PWM моторов (0 - 100%)
     private float currentLeftPwm = 0f;
     private float currentRightPwm = 0f;
+
+    // Публичные сеттеры для Domain Randomization (RobotBrain.OnEpisodeBegin, см.
+    // Третий день 15.07/P5_Domain_Randomization_Guide.md) — перед каждым эпизодом обучения
+    // рандомизируют скорость/поворот/инерцию привода, имитируя разброс характеристик реальных
+    // моторов и редукторов между экземплярами робота (левый борт может ехать чуть быстрее правого).
+    public float MoveSpeed { get => moveSpeed; set => moveSpeed = value; }
+    public float TurnSpeed { get => turnSpeed; set => turnSpeed = value; }
+    // maxPwmStep ограничивает темп изменения ШИМ за тик — чем он меньше, тем "инертнее" привод
+    // реагирует на команды. Domain Randomization использует его как аналог сглаживания/инерции.
+    public float Smoothing { get => maxPwmStep; set => maxPwmStep = value; }
+
+    // Угловая скорость поворота робота (град/с) после сглаживания ШИМ за текущий физический тик.
+    // Используется RobotBrain для симуляции пачечных потерь YOLO (Burst Dropout) при резких
+    // разворотах — сырой rb.angularVelocity не подходит, т.к. движение задаётся через
+    // MoveRotation, а не через физические силы/торки.
+    public float AngularSpeedDeg { get; private set; }
 
     private void Awake()
     {
@@ -89,6 +105,7 @@ public class TrackController : MonoBehaviour
         
         // Переводим угловую скорость обратно в градусы для MoveRotation
         float effAngularDegSpeed = effAngularSpeed * Mathf.Rad2Deg;
+        AngularSpeedDeg = effAngularDegSpeed;
 
         // 7. Перемещение робота через Rigidbody
         MoveRobotPhysics(effLinearSpeed, effAngularDegSpeed);
@@ -144,5 +161,6 @@ public class TrackController : MonoBehaviour
         inputSteer = 0f;
         currentLeftPwm = 0f;
         currentRightPwm = 0f;
+        AngularSpeedDeg = 0f;
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Unity.MLAgents;
 using Unity.MLAgents.Actuators;
 using Unity.MLAgents.Sensors;
@@ -56,6 +57,45 @@ public class RobotBrain : Agent
     private float maxArenaDistance = 20f;
     private float episodeTimeLimit = 40f;
     private float timeoutPenalty = -1.0f;
+
+    // Domain Randomization (см. Третий день 15.07/P5_Domain_Randomization_Guide.md). Диапазоны
+    // читаются через Academy.EnvironmentParameters (dr_* ключи в training_config.yaml) в
+    // LoadEnvironmentParameters(), как и остальные параметры выше. dr_enabled — общий рубильник:
+    // выключается, например, при ручном тестировании в Editor без mlagents-learn, где разброс
+    // физики/шумов только мешал бы отлаживать поведение.
+    private bool domainRandomizationEnabled = true;
+    private float drRobotMassMin = 1.0f;
+    private float drRobotMassMax = 4.0f;
+    private float drMoveSpeedMin = 0.35f;
+    private float drMoveSpeedMax = 0.8f;
+    private float drTurnSpeedMin = 80f;
+    private float drTurnSpeedMax = 160f;
+    private float drDriveSmoothingMin = 5f;
+    private float drDriveSmoothingMax = 30f;
+    private float drBallMassScaleMin = 0.5f;
+    private float drBallMassScaleMax = 2.0f;
+    private float drBallScaleMin = 0.8f;
+    private float drBallScaleMax = 1.2f;
+    private float drUsNoiseAmplitude = 0.05f;
+    private float drDropoutAngularSpeedThreshold = 30f; // град/с
+    private float drDropoutChance = 0.15f;
+    private int drDropoutMinSteps = 5;
+    private int drDropoutMaxSteps = 15;
+    private int drActionLatencyMinSteps = 8;
+    private int drActionLatencyMaxSteps = 13;
+
+    // Оставшееся число шагов симулированной потери мяча из вида YOLO (Burst Dropout).
+    private int burstDropoutRemaining;
+
+    // FIFO-буфер задержки команд (имитация пинга Wi-Fi/ROS) — см. ApplyDomainRandomization()/
+    // OnActionReceived(). Каждый элемент — [gas, steer, servoInput].
+    private readonly Queue<float[]> actionBuffer = new Queue<float[]>();
+    private int currentActionLatency;
+
+    // Базовые масса/масштаб мяча, снятые один раз в Initialize() — рандомизация в OnEpisodeBegin
+    // масштабирует относительно них, а не относительно результата предыдущего эпизода.
+    private float ballBaseMass = 1f;
+    private Vector3 ballBaseScale = Vector3.one;
 
     [Header("Debug")]
     [SerializeField] private bool debugLogging = true;
@@ -159,6 +199,8 @@ public class RobotBrain : Agent
             ballStartRotation = targetBall.rotation;
             ballRigidbody = targetBall.GetComponent<Rigidbody>();
             ballGroundOffset = ComputeGroundOffset(targetBall.gameObject);
+            ballBaseMass = ballRigidbody != null ? ballRigidbody.mass : ballBaseMass;
+            ballBaseScale = targetBall.localScale;
         }
 
         SubscribeToCollisions();
@@ -264,6 +306,27 @@ public class RobotBrain : Agent
         maxArenaDistance = envParams.GetWithDefault("episode_max_arena_distance", maxArenaDistance);
         episodeTimeLimit = envParams.GetWithDefault("episode_time_limit", episodeTimeLimit);
         timeoutPenalty = envParams.GetWithDefault("episode_timeout_penalty", timeoutPenalty);
+
+        domainRandomizationEnabled = envParams.GetWithDefault("dr_enabled", domainRandomizationEnabled ? 1f : 0f) > 0.5f;
+        drRobotMassMin = envParams.GetWithDefault("dr_robot_mass_min", drRobotMassMin);
+        drRobotMassMax = envParams.GetWithDefault("dr_robot_mass_max", drRobotMassMax);
+        drMoveSpeedMin = envParams.GetWithDefault("dr_move_speed_min", drMoveSpeedMin);
+        drMoveSpeedMax = envParams.GetWithDefault("dr_move_speed_max", drMoveSpeedMax);
+        drTurnSpeedMin = envParams.GetWithDefault("dr_turn_speed_min", drTurnSpeedMin);
+        drTurnSpeedMax = envParams.GetWithDefault("dr_turn_speed_max", drTurnSpeedMax);
+        drDriveSmoothingMin = envParams.GetWithDefault("dr_drive_smoothing_min", drDriveSmoothingMin);
+        drDriveSmoothingMax = envParams.GetWithDefault("dr_drive_smoothing_max", drDriveSmoothingMax);
+        drBallMassScaleMin = envParams.GetWithDefault("dr_ball_mass_scale_min", drBallMassScaleMin);
+        drBallMassScaleMax = envParams.GetWithDefault("dr_ball_mass_scale_max", drBallMassScaleMax);
+        drBallScaleMin = envParams.GetWithDefault("dr_ball_scale_min", drBallScaleMin);
+        drBallScaleMax = envParams.GetWithDefault("dr_ball_scale_max", drBallScaleMax);
+        drUsNoiseAmplitude = envParams.GetWithDefault("dr_us_noise_amplitude", drUsNoiseAmplitude);
+        drDropoutAngularSpeedThreshold = envParams.GetWithDefault("dr_dropout_angular_speed_threshold", drDropoutAngularSpeedThreshold);
+        drDropoutChance = envParams.GetWithDefault("dr_dropout_chance", drDropoutChance);
+        drDropoutMinSteps = Mathf.RoundToInt(envParams.GetWithDefault("dr_dropout_min_steps", drDropoutMinSteps));
+        drDropoutMaxSteps = Mathf.RoundToInt(envParams.GetWithDefault("dr_dropout_max_steps", drDropoutMaxSteps));
+        drActionLatencyMinSteps = Mathf.RoundToInt(envParams.GetWithDefault("dr_action_latency_min_steps", drActionLatencyMinSteps));
+        drActionLatencyMaxSteps = Mathf.RoundToInt(envParams.GetWithDefault("dr_action_latency_max_steps", drActionLatencyMaxSteps));
     }
 
     /// <summary>
@@ -323,6 +386,8 @@ public class RobotBrain : Agent
         gripper.ForceRelease();
         trackController.ResetMotors();
 
+        ApplyDomainRandomization();
+
         // Если в сцене есть генератор арены — переопределяем точку отсчёта эпизода случайной
         // раскладкой (спавн робота/мяча + препятствия). Дальше код ниже использует
         // episodeStartPosition/ballStartPosition как и раньше, без дополнительных изменений:
@@ -375,6 +440,52 @@ public class RobotBrain : Agent
         episodeCollisionPenaltySum = 0f;
     }
 
+    /// <summary>
+    /// Domain Randomization (см. Третий день 15.07/P5_Domain_Randomization_Guide.md), вызывается
+    /// один раз в начале каждого эпизода. Рандомизирует физику робота/мяча и переинициализирует
+    /// буфер задержки команд движения. Сенсорный шум УЗ-дальномера и пачечные потери YOLO
+    /// рандомизируются отдельно, по ходу эпизода — см. CollectObservations().
+    /// </summary>
+    private void ApplyDomainRandomization()
+    {
+        burstDropoutRemaining = 0;
+
+        if (!domainRandomizationEnabled)
+        {
+            currentActionLatency = 0;
+            actionBuffer.Clear();
+            return;
+        }
+
+        // Масса робота и параметры моторов — имитируют разброс АКБ/крепления/состояния
+        // редукторов между экземплярами реального робота.
+        rb.mass = Random.Range(drRobotMassMin, drRobotMassMax);
+        trackController.MoveSpeed = Random.Range(drMoveSpeedMin, drMoveSpeedMax);
+        trackController.TurnSpeed = Random.Range(drTurnSpeedMin, drTurnSpeedMax);
+        trackController.Smoothing = Random.Range(drDriveSmoothingMin, drDriveSmoothingMax);
+
+        // Масса и масштаб мяча — относительно базовых значений, снятых один раз в Initialize().
+        if (ballRigidbody != null)
+        {
+            ballRigidbody.mass = ballBaseMass * Random.Range(drBallMassScaleMin, drBallMassScaleMax);
+        }
+
+        if (targetBall != null)
+        {
+            targetBall.localScale = ballBaseScale * Random.Range(drBallScaleMin, drBallScaleMax);
+        }
+
+        // Очередь задержек команд движения (имитация пинга Wi-Fi/ROS): заполняем буфер нулевыми
+        // командами, как будто первые currentActionLatency шагов эпизода команды от нейросети
+        // ещё физически не дошли до робота.
+        currentActionLatency = Random.Range(drActionLatencyMinSteps, drActionLatencyMaxSteps + 1);
+        actionBuffer.Clear();
+        for (int i = 0; i < currentActionLatency; i++)
+        {
+            actionBuffer.Enqueue(new float[] { 0f, 0f, 0f });
+        }
+    }
+
     private void Update()
     {
         // Отслеживаем последнее известное направление на мяч и время с момента потери из вида,
@@ -399,14 +510,37 @@ public class RobotBrain : Agent
 
     public override void CollectObservations(VectorSensor sensor)
     {
-        float obsUS = sensors.USNormalized;                              // 1. УЗ-дальномер
+        // 1. УЗ-ДАЛЬНОМЕР С ШУМОМ (Domain Randomization). Подмешиваем случайную погрешность
+        // +-drUsNoiseAmplitude к нормализованной дистанции — реальный HC-SR04 "дрожит" на
+        // несколько сантиметров из-за отражения звука от неровных стен.
+        float usNoise = domainRandomizationEnabled ? Random.Range(-drUsNoiseAmplitude, drUsNoiseAmplitude) : 0f;
+        float obsUS = Mathf.Clamp01(sensors.USNormalized + usNoise);      // 1. УЗ-дальномер (с шумом)
         float obsLeftIR = sensors.LeftIRObstacle ? 1f : 0f;               // 2. Левый ИК
         float obsRightIR = sensors.RightIRObstacle ? 1f : 0f;             // 3. Правый ИК
         float obsGripperIR = sensors.GripperHasBall ? 1f : 0f;            // 4. ИК клешни
-        float obsCamAngle = yoloCamera.HorizontalAngle;                   // 5. Угол на мяч по камере
-        float obsCamDistance = yoloCamera.NormalizedDistance;             // 6. Расстояние до мяча по камере
+
+        // 2. ПАЧЕЧНЫЕ ПОТЕРИ YOLO (Burst Dropout, Domain Randomization). При быстрых поворотах
+        // камера смазывает изображение и YOLO теряет мяч на несколько шагов подряд — если счётчик
+        // уже активен, просто отсчитываем его; иначе, при резком развороте, с шансом
+        // drDropoutChance запускаем новую слепую зону на drDropoutMinSteps..drDropoutMaxSteps шагов.
+        if (burstDropoutRemaining > 0)
+        {
+            burstDropoutRemaining--;
+        }
+        else if (domainRandomizationEnabled && Mathf.Abs(trackController.AngularSpeedDeg) > drDropoutAngularSpeedThreshold)
+        {
+            if (Random.value < drDropoutChance)
+            {
+                burstDropoutRemaining = Random.Range(drDropoutMinSteps, drDropoutMaxSteps + 1);
+            }
+        }
+
+        bool ballVisible = yoloCamera.BallVisible && burstDropoutRemaining == 0;
+
+        float obsCamAngle = ballVisible ? yoloCamera.HorizontalAngle : 0f;       // 5. Угол на мяч по камере
+        float obsCamDistance = ballVisible ? yoloCamera.NormalizedDistance : 1f; // 6. Расстояние до мяча по камере
         float obsLastKnownAngle = lastKnownHorizontalAngle;               // 7. Последнее известное направление
-        float obsBallVisible = yoloCamera.BallVisible ? 1f : 0f;          // 8. Флаг видимости мяча
+        float obsBallVisible = ballVisible ? 1f : 0f;                     // 8. Флаг видимости мяча
         float obsServoAngle = servoAngle / servoMaxAngle;                 // 9. Поворот сервопривода камеры
         float obsHasBall = gripper.IsHoldingBall ? 1f : 0f;               // 10. Статус захвата мяча
 
@@ -457,9 +591,30 @@ public class RobotBrain : Agent
 
     public override void OnActionReceived(ActionBuffers actions)
     {
-        float gas = Mathf.Clamp(actions.ContinuousActions[0], -1f, 1f);
-        float steer = Mathf.Clamp(actions.ContinuousActions[1], -1f, 1f);
-        float servoInput = Mathf.Clamp(actions.ContinuousActions[2], -1f, 1f);
+        float rawGas = Mathf.Clamp(actions.ContinuousActions[0], -1f, 1f);
+        float rawSteer = Mathf.Clamp(actions.ContinuousActions[1], -1f, 1f);
+        float rawServoInput = Mathf.Clamp(actions.ContinuousActions[2], -1f, 1f);
+
+        float gas, steer, servoInput;
+
+        // ОЧЕРЕДЬ ЗАДЕРЖКИ КОМАНД (Latency Queue, Domain Randomization). Команда скорости идёт по
+        // Wi-Fi/ROS до робота с пингом ~40..150мс — пропускаем свежее действие через FIFO-буфер и
+        // физически применяем то, что было принято currentActionLatency шагов назад, чтобы агент
+        // научился подруливать плавно, а не вилять зигзагами из-за опоздания.
+        if (currentActionLatency > 0)
+        {
+            actionBuffer.Enqueue(new float[] { rawGas, rawSteer, rawServoInput });
+            float[] delayed = actionBuffer.Dequeue();
+            gas = delayed[0];
+            steer = delayed[1];
+            servoInput = delayed[2];
+        }
+        else
+        {
+            gas = rawGas;
+            steer = rawSteer;
+            servoInput = rawServoInput;
+        }
 
         trackController.SetInputs(gas, steer);
         RotateCameraServo(servoInput);
@@ -546,8 +701,14 @@ public class RobotBrain : Agent
             episodeFacingRewardSum += facingReward;
         }
 
-        // 4. Штраф за критическое сближение со стенами
-        float wallPressure = (sensors.LeftIRObstacle ? 1f : 0f) + (sensors.RightIRObstacle ? 1f : 0f) + (1f - sensors.USNormalized);
+        // 4. Штраф за критическое сближение со стенами. УЗ-дальномер физически закреплён на
+        // сервоприводе камеры (см. CenterPoint в Arena.prefab) и поворачивается вместе с ней,
+        // догоняя мяч, — то есть его луч не всегда смотрит по курсу движения корпуса. Взвешиваем
+        // вклад УЗ-показания косинусом текущего угла сервопривода: чем сильнее камера отвёрнута
+        // от курса, тем меньше её "стена" относится к тому, что реально впереди по ходу робота.
+        // ИК-датчики жёстко закреплены на корпусе и такой поправки не требуют.
+        float usForwardAlignment = Mathf.Max(0f, Mathf.Cos(servoAngle * Mathf.Deg2Rad));
+        float wallPressure = (sensors.LeftIRObstacle ? 1f : 0f) + (sensors.RightIRObstacle ? 1f : 0f) + (1f - sensors.USNormalized) * usForwardAlignment;
         float wallPenalty = -wallPressure * wallProximityPenaltyWeight;
         AddReward(wallPenalty);
         episodeWallPenaltySum += wallPenalty;

@@ -114,6 +114,39 @@ environment_parameters:
   arena_obstacle_min_separation: 0.4
   arena_obstacle_max_placement_attempts: 20
 
+  dr_enabled: 0
+  
+  # Robot mass (kg) and motor parameters — randomized at the start of each episode.
+  dr_robot_mass_min: 1.0
+  dr_robot_mass_max: 4.0
+  dr_move_speed_min: 0.35      # base moveSpeed is 0.57 m/s, +-40%
+  dr_move_speed_max: 0.8
+  dr_turn_speed_min: 80.0      # base turnSpeed is 120 deg/s
+  dr_turn_speed_max: 160.0
+  dr_drive_smoothing_min: 5.0  # drive inertia: TrackController.maxPwmStep (base 15)
+  dr_drive_smoothing_max: 30.0
+
+  # Ball mass and scale — multipliers relative to the values already set on the scene.
+  dr_ball_mass_scale_min: 0.5
+  dr_ball_mass_scale_max: 2.0
+  dr_ball_scale_min: 0.8
+  dr_ball_scale_max: 1.2
+
+  # Ultrasonic (sonar) noise — white noise amplitude +- applied to the normalized distance (0..1).
+  dr_us_noise_amplitude: 0.05
+
+  # YOLO burst dropout: once the robot spins faster than the threshold, with the given chance we
+  # blind the ball observations for a random number of steps.
+  dr_dropout_angular_speed_threshold: 30.0  # deg/s
+  dr_dropout_chance: 0.15
+  dr_dropout_min_steps: 5
+  dr_dropout_max_steps: 15
+
+  # Action latency queue — lag, in physics steps, between the policy's decision and it actually
+  # being applied (simulates Wi-Fi/ROS ping).
+  dr_action_latency_min_steps: 8
+  dr_action_latency_max_steps: 13
+
 
 checkpoint_settings:
   run_id: robot_training
