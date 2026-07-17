@@ -27,6 +27,11 @@ public class TrackController : MonoBehaviour
     private float currentLeftPwm = 0f;
     private float currentRightPwm = 0f;
 
+    // Асимметрия моторов (Domain Randomization) — множители эффективной скорости бортов при
+    // одинаковом ШИМ. 1 = моторы откалиброваны одинаково.
+    private float leftMotorScale = 1f;
+    private float rightMotorScale = 1f;
+
     // Публичные сеттеры для Domain Randomization (RobotBrain.OnEpisodeBegin, см.
     // Третий день 15.07/P5_Domain_Randomization_Guide.md) — перед каждым эпизодом обучения
     // рандомизируют скорость/поворот/инерцию привода, имитируя разброс характеристик реальных
@@ -36,6 +41,12 @@ public class TrackController : MonoBehaviour
     // maxPwmStep ограничивает темп изменения ШИМ за тик — чем он меньше, тем "инертнее" привод
     // реагирует на команды. Domain Randomization использует его как аналог сглаживания/инерции.
     public float Smoothing { get => maxPwmStep; set => maxPwmStep = value; }
+    // Асимметрия моторов: множитель эффективной скорости каждого борта при одном и том же ШИМ.
+    // На реальном роботе левый и правый мотор/редуктор никогда не откалиброваны идеально одинаково
+    // (разброс щёток, трения, износа) — из-за этого робот на "прямой" команде газа без поворота
+    // всё равно немного уводит в сторону. 1 = нет асимметрии (значение по умолчанию).
+    public float LeftMotorScale { get => leftMotorScale; set => leftMotorScale = value; }
+    public float RightMotorScale { get => rightMotorScale; set => rightMotorScale = value; }
 
     // Угловая скорость поворота робота (град/с) после сглаживания ШИМ за текущий физический тик.
     // Используется RobotBrain для симуляции пачечных потерь YOLO (Burst Dropout) при резких
@@ -95,9 +106,12 @@ public class TrackController : MonoBehaviour
         currentLeftPwm = Mathf.MoveTowards(currentLeftPwm, targetLeftPwm, maxPwmStep);
         currentRightPwm = Mathf.MoveTowards(currentRightPwm, targetRightPwm, maxPwmStep);
 
-        // 6. ОБРАТНЫЙ ПЕРЕВОД: Получаем эффективную скорость из сглаженного PWM
-        float effLeftSpeed = currentLeftPwm / speedToPwmCoeff;
-        float effRightSpeed = currentRightPwm / speedToPwmCoeff;
+        // 6. ОБРАТНЫЙ ПЕРЕВОД: Получаем эффективную скорость из сглаженного PWM. Асимметрия
+        // моторов применяется именно здесь — калибровочный коэффициент speedToPwmCoeff у нас один
+        // на оба борта (команда/целевой ШИМ считаются симметрично), а физическая реализация
+        // "сколько борт реально проехал при этом ШИМ" на реальном железе отличается по бортам.
+        float effLeftSpeed = (currentLeftPwm / speedToPwmCoeff) * leftMotorScale;
+        float effRightSpeed = (currentRightPwm / speedToPwmCoeff) * rightMotorScale;
 
         // Пересчитываем результирующую линейную и угловую скорость робота
         float effLinearSpeed = (effLeftSpeed + effRightSpeed) / 2f;

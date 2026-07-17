@@ -34,6 +34,11 @@ public class VirtualSensors : MonoBehaviour
     private float usConeAngle = 30f;
     private float irObstacleDistance = 0.15f;
     private float irGripperDistance = 0.08f;
+    // Амплитуда +-джиттера порога срабатывания ИК-датчиков (Domain Randomization) — сама амплитуда
+    // задаётся раз за эпизод (RobotBrain.ApplyDomainRandomization()), но случайное отклонение от
+    // номинала пересэмплируется заново на каждом отдельном считывании внутри InfraredObstacleSensor/
+    // GripperInfraredSensor.Sense(), а не один раз при пересборке сенсоров.
+    private float irThresholdAsymmetry;
 
     // Безопасные дефолты на случай обращения к свойствам до Awake (напр. из Awake другого компонента) —
     // сохраняет то же поведение, что раньше давали инициализаторы автосвойств.
@@ -75,9 +80,22 @@ public class VirtualSensors : MonoBehaviour
     private void RebuildSensors()
     {
         ultrasonicSensor = new UltrasonicSensor(usMaxDistance, usRayCount, usConeAngle, ballTag);
-        leftIRSensor = new InfraredObstacleSensor(irObstacleDistance);
-        rightIRSensor = new InfraredObstacleSensor(irObstacleDistance);
-        gripperIRSensor = new GripperInfraredSensor(irGripperDistance, ballTag);
+        leftIRSensor = new InfraredObstacleSensor(irObstacleDistance, irThresholdAsymmetry);
+        rightIRSensor = new InfraredObstacleSensor(irObstacleDistance, irThresholdAsymmetry);
+        gripperIRSensor = new GripperInfraredSensor(irGripperDistance, ballTag, irThresholdAsymmetry);
+    }
+
+    /// <summary>
+    /// Задаёт амплитуду +-джиттера порога срабатывания ИК-датчиков (Domain Randomization) и
+    /// пересобирает сенсоры с новым значением. Сам случайный джиттер каждый раз новый — семплируется
+    /// внутри Sense() на каждом считывании (см. InfraredObstacleSensor/GripperInfraredSensor), а не
+    /// фиксируется на весь эпизод. Вызывается RobotBrain.ApplyDomainRandomization() раз в эпизод —
+    /// не потому что джиттер должен быть фиксирован, а потому что сама амплитуда не меняется чаще.
+    /// </summary>
+    public void SetIrThresholdAsymmetry(float thresholdAsymmetry)
+    {
+        irThresholdAsymmetry = thresholdAsymmetry;
+        RebuildSensors();
     }
 
     private void Update()

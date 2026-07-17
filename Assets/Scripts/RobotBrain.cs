@@ -49,6 +49,8 @@ public class RobotBrain : Agent
     private float obstacleCollisionEnterPenalty = -0.3f; // разовый штраф в момент касания стены/препятствия
     private float obstacleCollisionStayPenalty = -0.002f; // штраф за каждый физический тик, пока касание продолжается
     private float grabSuccessReward = 40.0f;
+    private float grabHoldTickReward = 0.05f;   // небольшая награда за каждый шаг непрерывного удержания мяча
+    private int grabHoldRequiredTicks = 25;     // сколько шагов подряд нужно удержать мяч, чтобы засчитать успех
     private float fallPenalty = -2.0f;
     private float ballLostPenalty = -3.0f;
 
@@ -72,6 +74,8 @@ public class RobotBrain : Agent
     private float drTurnSpeedMax = 160f;
     private float drDriveSmoothingMin = 5f;
     private float drDriveSmoothingMax = 30f;
+    private float drMotorAsymmetry = 0.1f;
+    private float drIrThresholdAsymmetry = 0.15f;
     private float drBallMassScaleMin = 0.5f;
     private float drBallMassScaleMax = 2.0f;
     private float drBallScaleMin = 0.8f;
@@ -108,6 +112,10 @@ public class RobotBrain : Agent
     private float servoAngle;
     private float lastKnownHorizontalAngle;
     private float timeSinceLastSeen;
+    private float smoothedUsDistance = 1f;      // EMA сглаженная УЗ-дистанция (для расчёта производной)
+    private float previousSmoothedUsDistance = 1f;
+    private float searchHeadingAccum;           // накопленный угол поворота с момента последнего виденья мяча (град, wrapped -180..180)
+    private const float UsSmoothingAlpha = 0.3f; // коэффициент EMA-сглаживания УЗ перед дифференцированием
     private Quaternion cameraServoBaseRotation;
     private Vector3 ballStartPosition;
     private Quaternion ballStartRotation;
@@ -125,6 +133,11 @@ public class RobotBrain : Agent
     private float episodeWallPenaltySum;
     private float episodeReversePenaltySum;
     private float episodeCollisionPenaltySum;
+    private float episodeGrabHoldRewardSum;
+
+    // Число шагов подряд, в течение которых клешня непрерывно удерживает мяч — обнуляется, как
+    // только gripper.IsHoldingBall становится false. См. grabHoldRequiredTicks в CalculateRewards().
+    private int grabHoldTicks;
 
     public override void Initialize()
     {
@@ -299,6 +312,8 @@ public class RobotBrain : Agent
         obstacleCollisionEnterPenalty = envParams.GetWithDefault("reward_obstacle_collision_enter_penalty", obstacleCollisionEnterPenalty);
         obstacleCollisionStayPenalty = envParams.GetWithDefault("reward_obstacle_collision_stay_penalty", obstacleCollisionStayPenalty);
         grabSuccessReward = envParams.GetWithDefault("reward_grab_success", grabSuccessReward);
+        grabHoldTickReward = envParams.GetWithDefault("reward_grab_hold_tick", grabHoldTickReward);
+        grabHoldRequiredTicks = Mathf.RoundToInt(envParams.GetWithDefault("grab_hold_required_ticks", grabHoldRequiredTicks));
         fallPenalty = envParams.GetWithDefault("reward_fall_penalty", fallPenalty);
         ballLostPenalty = envParams.GetWithDefault("reward_ball_lost_penalty", ballLostPenalty);
 
@@ -316,6 +331,8 @@ public class RobotBrain : Agent
         drTurnSpeedMax = envParams.GetWithDefault("dr_turn_speed_max", drTurnSpeedMax);
         drDriveSmoothingMin = envParams.GetWithDefault("dr_drive_smoothing_min", drDriveSmoothingMin);
         drDriveSmoothingMax = envParams.GetWithDefault("dr_drive_smoothing_max", drDriveSmoothingMax);
+        drMotorAsymmetry = envParams.GetWithDefault("dr_motor_asymmetry", drMotorAsymmetry);
+        drIrThresholdAsymmetry = envParams.GetWithDefault("dr_ir_threshold_asymmetry", drIrThresholdAsymmetry);
         drBallMassScaleMin = envParams.GetWithDefault("dr_ball_mass_scale_min", drBallMassScaleMin);
         drBallMassScaleMax = envParams.GetWithDefault("dr_ball_mass_scale_max", drBallMassScaleMax);
         drBallScaleMin = envParams.GetWithDefault("dr_ball_scale_min", drBallScaleMin);
@@ -426,6 +443,9 @@ public class RobotBrain : Agent
         timeSinceLastSeen = 0f;
         episodeElapsedTime = 0f;
         previousDistanceToBall = GetDistanceToBall();
+        smoothedUsDistance = sensors.USNormalized;
+        previousSmoothedUsDistance = smoothedUsDistance;
+        searchHeadingAccum = 0f;
 
         // Препятствия пересоздаются каждый эпизод — на случай, если OnCollisionExit не долетел
         // для уничтоженного коллайдера (редкий edge case), начинаем эпизод с чистого счётчика.
@@ -438,17 +458,27 @@ public class RobotBrain : Agent
         episodeWallPenaltySum = 0f;
         episodeReversePenaltySum = 0f;
         episodeCollisionPenaltySum = 0f;
+        episodeGrabHoldRewardSum = 0f;
+        grabHoldTicks = 0;
     }
 
     /// <summary>
     /// Domain Randomization (см. Третий день 15.07/P5_Domain_Randomization_Guide.md), вызывается
-    /// один раз в начале каждого эпизода. Рандомизирует физику робота/мяча и переинициализирует
-    /// буфер задержки команд движения. Сенсорный шум УЗ-дальномера и пачечные потери YOLO
-    /// рандомизируются отдельно, по ходу эпизода — см. CollectObservations().
+    /// один раз в начале каждого эпизода. Рандомизирует физику робота/мяча (включая асимметрию
+    /// моторов), задаёт амплитуду джиттера порога ИК-датчиков и переинициализирует буфер задержки
+    /// команд движения. Сенсорный шум УЗ-дальномера, пачечные потери YOLO и сам ИК-джиттер (по
+    /// заданной здесь амплитуде) рандомизируются отдельно, по ходу эпизода — см.
+    /// CollectObservations() и VirtualSensors.Sense().
     /// </summary>
     private void ApplyDomainRandomization()
     {
         burstDropoutRemaining = 0;
+
+        // Амплитуда джиттера порога срабатывания ИК-датчиков — обновляем независимо от ветки
+        // ниже, чтобы при выключенном DR джиттер гарантированно обнулялся, а не оставался от
+        // предыдущего эпизода. Сам случайный джиттер каждый раз новый — семплируется внутри
+        // Sense() на каждом считывании (см. VirtualSensors.SetIrThresholdAsymmetry()).
+        sensors.SetIrThresholdAsymmetry(domainRandomizationEnabled ? drIrThresholdAsymmetry : 0f);
 
         if (!domainRandomizationEnabled)
         {
@@ -463,6 +493,13 @@ public class RobotBrain : Agent
         trackController.MoveSpeed = Random.Range(drMoveSpeedMin, drMoveSpeedMax);
         trackController.TurnSpeed = Random.Range(drTurnSpeedMin, drTurnSpeedMax);
         trackController.Smoothing = Random.Range(drDriveSmoothingMin, drDriveSmoothingMax);
+
+        // Асимметрия моторов: при одном и том же ШИМ левый и правый борт реального робота крутятся
+        // с чуть разной скоростью (разброс редукторов/трения/износа щёток) — из-за этого робот
+        // уводит в сторону даже на "прямой" команде газа без поворота. Каждый борт сэмплируется
+        // независимо, чтобы политика не привыкала к фиксированному знаку/величине увода.
+        trackController.LeftMotorScale = 1f + Random.Range(-drMotorAsymmetry, drMotorAsymmetry);
+        trackController.RightMotorScale = 1f + Random.Range(-drMotorAsymmetry, drMotorAsymmetry);
 
         // Масса и масштаб мяча — относительно базовых значений, снятых один раз в Initialize().
         if (ballRigidbody != null)
@@ -494,10 +531,12 @@ public class RobotBrain : Agent
         {
             lastKnownHorizontalAngle = yoloCamera.HorizontalAngle;
             timeSinceLastSeen = 0f;
+            searchHeadingAccum = 0f;
         }
         else
         {
             timeSinceLastSeen += Time.deltaTime;
+            searchHeadingAccum = NormalizeAngle(searchHeadingAccum + trackController.AngularSpeedDeg * Time.deltaTime);
         }
 
         // Копим время эпизода здесь для точности (Update вызывается каждый кадр), но сам сброс
@@ -515,6 +554,14 @@ public class RobotBrain : Agent
         // несколько сантиметров из-за отражения звука от неровных стен.
         float usNoise = domainRandomizationEnabled ? Random.Range(-drUsNoiseAmplitude, drUsNoiseAmplitude) : 0f;
         float obsUS = Mathf.Clamp01(sensors.USNormalized + usNoise);      // 1. УЗ-дальномер (с шумом)
+
+        // 14. СКОРОСТЬ СБЛИЖЕНИЯ С ПРЕПЯТСТВИЕМ (ΔUS). EMA-сглаживание перед дифференцированием —
+        // сырая 1-шаговая разница УЗ утроила бы шум от dr_us_noise_amplitude. Знак: положительное
+        // значение = дистанция сокращается (опасность), отрицательное = удаляемся.
+        previousSmoothedUsDistance = smoothedUsDistance;
+        smoothedUsDistance = Mathf.Lerp(smoothedUsDistance, obsUS, UsSmoothingAlpha);
+        float obsUsClosingRate = Mathf.Clamp(previousSmoothedUsDistance - smoothedUsDistance, -1f, 1f); // 14. Скорость сближения с препятствием
+
         float obsLeftIR = sensors.LeftIRObstacle ? 1f : 0f;               // 2. Левый ИК
         float obsRightIR = sensors.RightIRObstacle ? 1f : 0f;             // 3. Правый ИК
         float obsGripperIR = sensors.GripperHasBall ? 1f : 0f;            // 4. ИК клешни
@@ -544,13 +591,19 @@ public class RobotBrain : Agent
         float obsServoAngle = servoAngle / servoMaxAngle;                 // 9. Поворот сервопривода камеры
         float obsHasBall = gripper.IsHoldingBall ? 1f : 0f;               // 10. Статус захвата мяча
 
-        Vector3 offset = transform.position - episodeStartPosition;
-        float obsOffsetX = offset.x;                                     // 11. Смещение по X от старта
-        float obsOffsetZ = offset.z;                                     // 12. Смещение по Z от старта
+        // 11-12. Последняя применённая команда газа/руля (proprioceptive) — робот всегда знает,
+        // что сам скомандовал, в отличие от абсолютной позиции/heading/скорости, которые
+        // физически нечем измерить (нет GPS/IMU/энкодеров на реальном роботе).
+        float obsLastGas = previousGas;                                   // 11. Последняя команда газа
+        float obsLastSteer = previousSteer;                               // 12. Последняя команда руля
 
-        float obsHeading = NormalizeAngle(transform.eulerAngles.y) / 180f; // 13. Heading
-        float obsSpeed = rb.linearVelocity.magnitude;                     // 14. Скорость движения
-        float obsTimeSinceLastSeen = timeSinceLastSeen;                   // 15. Время с последней детекции
+        float obsTimeSinceLastSeen = timeSinceLastSeen;                   // 13. Время с последней детекции
+
+        // 15. НАКОПЛЕННЫЙ УГОЛ ПОИСКА — сколько градусов робот повернул с момента, когда в
+        // последний раз реально видел мяч (см. Update(), обнуляется по сырой yoloCamera.BallVisible,
+        // копится по trackController.AngularSpeedDeg — это proprioceptive, а не ground-truth heading).
+        // Помогает не крутиться по кругу в одном секторе при поиске.
+        float obsSearchHeading = searchHeadingAccum / 180f; // 15. Поисковый угол, -1..1
 
         sensor.AddObservation(obsUS);
         sensor.AddObservation(obsLeftIR);
@@ -562,11 +615,11 @@ public class RobotBrain : Agent
         sensor.AddObservation(obsBallVisible);
         sensor.AddObservation(obsServoAngle);
         sensor.AddObservation(obsHasBall);
-        sensor.AddObservation(obsOffsetX);
-        sensor.AddObservation(obsOffsetZ);
-        sensor.AddObservation(obsHeading);
-        sensor.AddObservation(obsSpeed);
+        sensor.AddObservation(obsLastGas);
+        sensor.AddObservation(obsLastSteer);
         sensor.AddObservation(obsTimeSinceLastSeen);
+        sensor.AddObservation(obsUsClosingRate);
+        sensor.AddObservation(obsSearchHeading);
 
         if (debugLogging)
         {
@@ -581,11 +634,11 @@ public class RobotBrain : Agent
                 " Visible=" + obsBallVisible +
                 " ServoAngle=" + obsServoAngle.ToString("F2") +
                 " HasBall=" + obsHasBall +
-                " OffsetX=" + obsOffsetX.ToString("F2") +
-                " OffsetZ=" + obsOffsetZ.ToString("F2") +
-                " Heading=" + obsHeading.ToString("F2") +
-                " Speed=" + obsSpeed.ToString("F2") +
-                " TimeSinceSeen=" + obsTimeSinceLastSeen.ToString("F2"));
+                " LastGas=" + obsLastGas.ToString("F2") +
+                " LastSteer=" + obsLastSteer.ToString("F2") +
+                " TimeSinceSeen=" + obsTimeSinceLastSeen.ToString("F2") +
+                " ClosingRate=" + obsUsClosingRate.ToString("F2") +
+                " SearchHeading=" + obsSearchHeading.ToString("F2"));
         }
     }
 
@@ -735,19 +788,35 @@ public class RobotBrain : Agent
                 " cumulative=" + GetCumulativeReward().ToString("F4"));
         }
 
-        // 6. Терминальные условия
+        // 6. Терминальные условия. Удержание мяча засчитывается не мгновенно при первом касании
+        // клешни (иначе случайное касание/отскок в захвате давал бы терминальный успех) — только
+        // после grabHoldRequiredTicks шагов ПОДРЯД непрерывного удержания. Пока порог не достигнут,
+        // каждый такой шаг даёт небольшую grabHoldTickReward, поощряя не разжимать клешню раньше
+        // времени; как только мяч выпадает, счётчик обнуляется и отсчёт начинается заново.
         if (gripper.IsHoldingBall)
         {
-            AddReward(grabSuccessReward);
-            Academy.Instance.StatsRecorder.Add("Robot/SuccessRate", 1f, StatAggregationMethod.Average);
-            RecordRewardBreakdownStats(grabSuccessReward);
-            if (debugLogging)
+            grabHoldTicks++;
+
+            if (grabHoldTicks >= grabHoldRequiredTicks)
             {
-                Debug.Log("[RobotBrain][Reward] TERMINAL success +" + grabSuccessReward.ToString("F2") +
-                    " cumulative=" + GetCumulativeReward().ToString("F4"));
+                AddReward(grabSuccessReward);
+                Academy.Instance.StatsRecorder.Add("Robot/SuccessRate", 1f, StatAggregationMethod.Average);
+                RecordRewardBreakdownStats(grabSuccessReward);
+                if (debugLogging)
+                {
+                    Debug.Log("[RobotBrain][Reward] TERMINAL success +" + grabSuccessReward.ToString("F2") +
+                        " cumulative=" + GetCumulativeReward().ToString("F4"));
+                }
+                EndEpisode();
+                return;
             }
-            EndEpisode();
-            return;
+
+            AddReward(grabHoldTickReward);
+            episodeGrabHoldRewardSum += grabHoldTickReward;
+        }
+        else
+        {
+            grabHoldTicks = 0;
         }
 
         // Предел по времени на эпизод: если за отведённое время робот не успел схватить мяч,
@@ -822,6 +891,7 @@ public class RobotBrain : Agent
         stats.Add("Robot/Reward/WallProximity", episodeWallPenaltySum, StatAggregationMethod.Average);
         stats.Add("Robot/Reward/Reverse", episodeReversePenaltySum, StatAggregationMethod.Average);
         stats.Add("Robot/Reward/Collision", episodeCollisionPenaltySum, StatAggregationMethod.Average);
+        stats.Add("Robot/Reward/GrabHold", episodeGrabHoldRewardSum, StatAggregationMethod.Average);
         stats.Add("Robot/Reward/Terminal", terminalReward, StatAggregationMethod.Average);
     }
 
