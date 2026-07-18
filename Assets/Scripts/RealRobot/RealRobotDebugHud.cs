@@ -35,11 +35,12 @@ namespace YandexCamp.Robotics.RealRobot
                 $"US: {s.ultrasonicMeters:F2} m ({s.ultrasonicNormalized:F3})\n" +
                 $"IR left/right/gripper: {(s.leftIrObstacle ? 1 : 0)} / " +
                 $"{(s.rightIrObstacle ? 1 : 0)} / {(s.gripperIrActive ? 1 : 0)}\n" +
-                $"YOLO visible/x/dist: {yolo?.BallVisible} / " +
-                $"{yolo?.HorizontalAngle:F3} / {yolo?.NormalizedDistance:F3}\n" +
+                $"YOLO visible/rawX/modelX/dist: {yolo?.BallVisible} / " +
+                $"{yolo?.RawHorizontalAngle:F3} / {yolo?.HorizontalAngle:F3} / " +
+                $"{yolo?.NormalizedDistance:F3}\n" +
                 $"Command gas/steer/camera: {c.throttle:F2} / {c.steering:F2} / {c.cameraVelocity:F2}\n" +
                 $"Target linear/angular: {c.throttle * gateway.MaximumLinearMetersPerSecond:F3} m/s / " +
-                $"{c.steering * gateway.MaximumAngularRadiansPerSecond:F3} rad/s\n" +
+                $"{c.steering * gateway.MaximumAngularRadiansPerSecond * gateway.TurnSensitivity:F3} rad/s\n" +
                 $"Published linear/angular: {gateway.LastPublishedLinearMetersPerSecond:F3} m/s / " +
                 $"{gateway.LastPublishedAngularRadiansPerSecond:F3} rad/s\n" +
                 $"Robot PWM left/right: {gateway.LastLeftMotorPwm:F1} / {gateway.LastRightMotorPwm:F1}\n" +

@@ -26,6 +26,8 @@ namespace YandexCamp.Robotics.RealRobot
         [Header("Drive calibration")]
         [Min(0.01f)] [SerializeField] private float maximumLinearMetersPerSecond = 0.35f;
         [Min(0.01f)] [SerializeField] private float maximumAngularRadiansPerSecond = 1f;
+        [Tooltip("Matches the proven scripts_vanya ROS bridge and prevents one track dropping into the motor dead zone while steering.")]
+        [Range(0.05f, 1f)] [SerializeField] private float turnSensitivity = 0.25f;
         [SerializeField] private bool invertThrottle;
         [SerializeField] private bool invertSteering;
         [Range(0f, 0.25f)] [SerializeField] private float deadZone = 0.02f;
@@ -56,6 +58,7 @@ namespace YandexCamp.Robotics.RealRobot
         public bool HasConnectionError => ros != null && ros.HasConnectionError;
         public float MaximumAngularRadiansPerSecond => maximumAngularRadiansPerSecond;
         public float MaximumLinearMetersPerSecond => maximumLinearMetersPerSecond;
+        public float TurnSensitivity => turnSensitivity;
         public float LastPublishedLinearMetersPerSecond { get; private set; }
         public float LastPublishedAngularRadiansPerSecond { get; private set; }
         public float LastLeftMotorPwm { get; private set; }
@@ -182,7 +185,9 @@ namespace YandexCamp.Robotics.RealRobot
 
             TwistMsg message = new TwistMsg();
             message.linear.x = throttle * maximumLinearMetersPerSecond;
-            message.angular.z = steering * maximumAngularRadiansPerSecond;
+            message.angular.z = steering *
+                                maximumAngularRadiansPerSecond *
+                                turnSensitivity;
             LastPublishedLinearMetersPerSecond = (float)message.linear.x;
             LastPublishedAngularRadiansPerSecond = (float)message.angular.z;
             ros.Publish(velocityTopic, message);
@@ -331,6 +336,7 @@ namespace YandexCamp.Robotics.RealRobot
             rosPort = Mathf.Max(1, rosPort);
             maximumLinearMetersPerSecond = Mathf.Max(0.01f, maximumLinearMetersPerSecond);
             maximumAngularRadiansPerSecond = Mathf.Max(0.01f, maximumAngularRadiansPerSecond);
+            turnSensitivity = Mathf.Clamp(turnSensitivity, 0.05f, 1f);
             publishRateHz = Mathf.Max(1f, publishRateHz);
             cameraPublishRateHz = Mathf.Max(1f, cameraPublishRateHz);
             ultrasonicHardwareMaximumMeters =

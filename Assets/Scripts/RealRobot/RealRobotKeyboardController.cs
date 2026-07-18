@@ -10,7 +10,7 @@ namespace YandexCamp.Robotics.RealRobot
         [SerializeField] private RealRobotControlHub controlHub;
         [Header("Manual command scales")]
         [Range(0.05f, 1f)] [SerializeField] private float initialThrottleScale = 0.5f;
-        [Range(0.05f, 1f)] [SerializeField] private float steeringScale = 0.5f;
+        [Range(0.05f, 1f)] [SerializeField] private float steeringScale = 1f;
         [Range(0.05f, 1f)] [SerializeField] private float cameraScale = 0.5f;
 
         [Header("Throttle presets")]

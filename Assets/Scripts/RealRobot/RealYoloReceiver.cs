@@ -39,6 +39,7 @@ namespace YandexCamp.Robotics.RealRobot
         public bool BallVisible => packetSaysVisible && IsFresh;
         public bool IsFresh => hasPacket &&
             Time.realtimeSinceStartupAsDouble - lastPacketTime <= freshnessSeconds;
+        public float RawHorizontalAngle { get; private set; }
         public float HorizontalAngle { get; private set; }
         public float NormalizedDistance { get; private set; } = 1f;
         public float Confidence { get; private set; }
@@ -83,7 +84,10 @@ namespace YandexCamp.Robotics.RealRobot
             hasPacket = true;
             lastPacketTime = Time.realtimeSinceStartupAsDouble;
             packetSaysVisible = newest.sees >= 0.5f;
-            float direction = invertHorizontalAngle ? -newest.angle : newest.angle;
+            RawHorizontalAngle = newest.angle;
+            float direction = invertHorizontalAngle
+                ? -RawHorizontalAngle
+                : RawHorizontalAngle;
             HorizontalAngle = packetSaysVisible ? Mathf.Clamp(direction, -1f, 1f) : 0f;
             Confidence = packetSaysVisible ? Mathf.Clamp01(newest.conf) : 0f;
 
@@ -108,7 +112,8 @@ namespace YandexCamp.Robotics.RealRobot
             {
                 Debug.Log(
                     $"[RealRobot][YOLO] visible={BallVisible} x={HorizontalAngle:F3} " +
-                    $"distance={NormalizedDistance:F3} conf={Confidence:F3}",
+                    $"rawX={RawHorizontalAngle:F3} distance={NormalizedDistance:F3} " +
+                    $"conf={Confidence:F3}",
                     this);
                 nextLogTime = Time.unscaledTime + logIntervalSeconds;
             }

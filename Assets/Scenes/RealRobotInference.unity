@@ -438,7 +438,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::YandexCamp.Robotics.RealRobot.RealRobotKeyboardController
   controlHub: {fileID: 0}
   initialThrottleScale: 0.5
-  steeringScale: 0.35
+  steeringScale: 1
   cameraScale: 0.5
   slowThrottleScale: 0.5
   mediumThrottleScale: 0.75
@@ -518,8 +518,9 @@ MonoBehaviour:
   overrideConnectionSettings: 1
   robotIpAddress: 192.168.2.156
   rosPort: 10000
-  maximumLinearMetersPerSecond: 0.12
-  maximumAngularRadiansPerSecond: 0.8
+  maximumLinearMetersPerSecond: 0.35
+  maximumAngularRadiansPerSecond: 1
+  turnSensitivity: 0.25
   invertThrottle: 0
   invertSteering: 0
   deadZone: 0.02
@@ -533,7 +534,7 @@ MonoBehaviour:
   logSensorsToConsole: 1
   consoleLogIntervalSeconds: 0.5
   writeSensorCsv: 1
-  csvFileName: real_robot_sensors.csv
+  csvFileName: real_robot_telemetry.csv
 --- !u!114 &1772948724
 MonoBehaviour:
   m_ObjectHideFlags: 0
