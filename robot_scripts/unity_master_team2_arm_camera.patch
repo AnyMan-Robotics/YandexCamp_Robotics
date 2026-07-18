@@ -1,0 +1,99 @@
+--- unity_master_team2.py
++++ unity_master_team2.py
+@@ -217,6 +217,8 @@
+ 
+ ANGLE_BASE_UP = 120
+ ANGLE_BASE_DOWN = 102
++ANGLE_CAMERA_MIN = 0
++ANGLE_CAMERA_MAX = 70
+ 
+ #fixed
+ ANGLE_SHOULDER = 179
+@@ -229,47 +231,39 @@
+ 
+ ANGLE_CAMERA_CENTER = 35
+ 
+ def init_arm():
+     if not HAS_SERVO: return
+     print("Инициализация начальной позы манипулятора и камеры...")
+-    
+-    # fixed
++
+     servo.set(SERVO_SHOULDER, ANGLE_SHOULDER)
+     time.sleep(0.3)
+     servo.set(SERVO_ELBOW, ANGLE_ELBOW)
+     time.sleep(0.3)
+-    
+-    servo.set(SERVO_CLAW, ANGLE_CLAW_OPEN)
+-    time.sleep(0.3)    
+     servo.set(SERVO_BASE, ANGLE_BASE_DOWN)
+     time.sleep(0.3)
+-    servo.set(SERVO_CLAW, ANGLE_CLAW_CLOSE) 
+-    time.sleep(3.0)
+-    #servo.set(SERVO_BASE, ANGLE_BASE_UP)
+-    #time.sleep(0.3)
++    servo.set(SERVO_CLAW, ANGLE_CLAW_OPEN)
++    time.sleep(0.3)
+     servo.set(SERVO_CAMERA_PAN, ANGLE_CAMERA_CENTER)
+     time.sleep(0.3)
+-    servo.set(SERVO_SHOULDER, ANGLE_SHOULDER)
+-    #time.sleep(0.3)
+-    print("Рука поднята, камера отцентрирована. Робот готов!")
++    print("Рука открыта и опущена, камера отцентрирована. Робот готов!")
+ 
+ def gripper_callback(data):
+     cmd = data.data
+     if not HAS_SERVO: return
+     if cmd == 1:
+-        # Prepare to grab: опускаем руку и открываем клешню
++        # State 1: OPEN AND LOWERED.
+         servo.set(SERVO_SHOULDER, ANGLE_SHOULDER)
+         time.sleep(0.2)
+         servo.set(SERVO_ELBOW, ANGLE_ELBOW)
+         time.sleep(0.2)
++        servo.set(SERVO_BASE, ANGLE_BASE_DOWN)
++        time.sleep(0.4)
+         servo.set(SERVO_CLAW, ANGLE_CLAW_OPEN)
+     elif cmd == 2:
+-        # Grab: закрываем клешню и поднимаем руку
++        # State 2: CLOSED AND RAISED.
+         servo.set(SERVO_CLAW, ANGLE_CLAW_CLOSE)
+         time.sleep(0.5)
+-        servo.set(SERVO_ELBOW, ANGLE_ELBOW)
+-        time.sleep(0.2)
+-        servo.set(SERVO_SHOULDER, ANGLE_SHOULDER)
++        servo.set(SERVO_BASE, ANGLE_BASE_UP)
+     elif cmd == 3:
+         # Init: стартовая поза
+         init_arm()
+@@ -286,18 +280,24 @@
+ def camera_callback(data):
+     global current_camera_angle
+     if not HAS_SERVO: return
+     yaw = data.data
+-    # ИНВЕРСИЯ: Если в Unity камера в одну сторону, а в реальности в другую — меняем знак здесь
+-    target = 90 - (yaw * 90)
+-    #target = max(0, min(180, target))
+-    
++    # Unity publishes a normalized target [-1, 1]. Keep the configured
++    # physical center (35 degrees) and use a conservative symmetric range.
++    yaw = max(-1.0, min(1.0, yaw))
++    camera_range = min(
++        ANGLE_CAMERA_CENTER - ANGLE_CAMERA_MIN,
++        ANGLE_CAMERA_MAX - ANGLE_CAMERA_CENTER)
++    target = ANGLE_CAMERA_CENTER - yaw * camera_range
++    target = max(ANGLE_CAMERA_MIN, min(ANGLE_CAMERA_MAX, target))
++
+     # Плавное движение: не больше MAX_CAMERA_STEP градусов за шаг
+     diff = target - current_camera_angle
+     if abs(diff) > MAX_CAMERA_STEP:
+         diff = MAX_CAMERA_STEP if diff > 0 else -MAX_CAMERA_STEP
+-    
++
+     current_camera_angle += diff
+-    current_camera_angle = max(0, min(180, current_camera_angle))
++    current_camera_angle = max(
++        ANGLE_CAMERA_MIN, min(ANGLE_CAMERA_MAX, current_camera_angle))
+     servo.set(SERVO_CAMERA_PAN, int(current_camera_angle))
+ 
+ # ==========================================
