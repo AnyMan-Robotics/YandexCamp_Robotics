@@ -47,14 +47,22 @@ public class VirtualSensors : MonoBehaviour
     private InfraredObstacleSensor rightIRSensor = new InfraredObstacleSensor();
     private GripperInfraredSensor gripperIRSensor = new GripperInfraredSensor();
 
+    private GripperController gripper;
+
     // Текущие нормализованные и сырые значения датчиков для чтения из других скриптов/ИИ
     public float USNormalized => ultrasonicSensor.Normalized;
     public bool LeftIRObstacle => leftIRSensor.ObstacleDetected;
     public bool RightIRObstacle => rightIRSensor.ObstacleDetected;
-    public bool GripperHasBall => gripperIRSensor.HasBall;
+    // GripperController отключает коллайдер мяча, пока клешня его держит (чтобы удерживаемый мяч
+    // физически не толкался/не дрожал от коллизии с клешнёй) — из-за этого Physics.Raycast внутри
+    // gripperIRSensor больше не видит мяч. Комбинируем с IsHoldingBall, чтобы наблюдение оставалось
+    // правдоподобным прокси реального ИК-датчика: тот продолжал бы видеть мяч, лежащий в клешне.
+    public bool GripperHasBall => gripperIRSensor.HasBall || (gripper != null && gripper.IsHoldingBall);
 
     private void Awake()
     {
+        gripper = GetComponent<GripperController>();
+
         // Строим сенсоры с дефолтами, БЕЗ обращения к Academy — на случай, если робот
         // используется без RobotBrain/ArenaGenerator (например, изолированный ручной тест).
         RebuildSensors();
@@ -98,9 +106,12 @@ public class VirtualSensors : MonoBehaviour
         RebuildSensors();
     }
 
-    private void Update()
+    private void FixedUpdate()
     {
-        // Каждый кадр обновляем показания датчиков
+        // Обновляем показания датчиков на каждом физическом шаге — синхронно с шагом принятия
+        // решений ML-Agents (Academy привязан к FixedUpdate). Раньше это было в Update(), из-за
+        // чего при ускоренном time_scale обучения несколько FixedUpdate подряд использовали одно
+        // и то же устаревшее показание сенсора (см. обсуждение с пользователем).
         ultrasonicSensor.Sense(centerPoint);
         leftIRSensor.Sense(leftIRPoint);
         rightIRSensor.Sense(rightIRPoint);

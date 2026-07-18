@@ -30,7 +30,7 @@ public class SimulatedYoloCamera : MonoBehaviour
         arenaGenerator = GetComponentInParent<ArenaGenerator>();
     }
 
-    private void Update()
+    private void FixedUpdate()
     {
         if (targetBall == null)
         {

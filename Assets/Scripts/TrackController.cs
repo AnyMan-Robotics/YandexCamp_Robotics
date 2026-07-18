@@ -48,6 +48,13 @@ public class TrackController : MonoBehaviour
     public float LeftMotorScale { get => leftMotorScale; set => leftMotorScale = value; }
     public float RightMotorScale { get => rightMotorScale; set => rightMotorScale = value; }
 
+    // Трение гусениц о пол (Domain Randomization). Покрытие арены на реальном роботе заранее не
+    // известно и не измеримо (нет энкодеров хода) — этот коэффициент моделирует долю команды ШИМ,
+    // которая реально превращается в перемещение, а не теряется на проскальзывание. 1 = полное
+    // сцепление без проскальзывания (базовое значение), меньше 1 = скользкий пол (гусеницы буксуют).
+    private float trackFriction = 1f;
+    public float TrackFriction { get => trackFriction; set => trackFriction = value; }
+
     // Угловая скорость поворота робота (град/с) после сглаживания ШИМ за текущий физический тик.
     // Используется RobotBrain для симуляции пачечных потерь YOLO (Burst Dropout) при резких
     // разворотах — сырой rb.angularVelocity не подходит, т.к. движение задаётся через
@@ -110,8 +117,8 @@ public class TrackController : MonoBehaviour
         // моторов применяется именно здесь — калибровочный коэффициент speedToPwmCoeff у нас один
         // на оба борта (команда/целевой ШИМ считаются симметрично), а физическая реализация
         // "сколько борт реально проехал при этом ШИМ" на реальном железе отличается по бортам.
-        float effLeftSpeed = (currentLeftPwm / speedToPwmCoeff) * leftMotorScale;
-        float effRightSpeed = (currentRightPwm / speedToPwmCoeff) * rightMotorScale;
+        float effLeftSpeed = (currentLeftPwm / speedToPwmCoeff) * leftMotorScale * trackFriction;
+        float effRightSpeed = (currentRightPwm / speedToPwmCoeff) * rightMotorScale * trackFriction;
 
         // Пересчитываем результирующую линейную и угловую скорость робота
         float effLinearSpeed = (effLeftSpeed + effRightSpeed) / 2f;

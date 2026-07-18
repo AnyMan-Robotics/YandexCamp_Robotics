@@ -67,6 +67,12 @@ environment_parameters:
   servo_rotation_speed: 90.0
   servo_max_angle: 60.0
 
+  # --- RobotBrain: diagnostic CSV logging (DiagnosticLogger, see P6_DR_Tuning_Guide.md) ---
+  diag_logging_enabled: 0  # 1 = write per-step CSV telemetry to diagnostic_log_<arena>.csv.
+                            # Keep at 0 during real training — ArenaSpawner runs many parallel
+                            # arenas, each with its own DiagnosticLogger; only enable this for a
+                            # single-arena manual test drive.
+
   # --- RobotBrain: reward shaping ---
   # grabSuccessReward must clearly dominate the shaping reward accumulated over an episode —
   # otherwise "careful wandering" could rival an actual successful grab in total reward.
@@ -75,11 +81,17 @@ environment_parameters:
   reward_distance_far_weight: 3
   reward_step_penalty: -0.0004
   reward_action_rate_penalty_weight: 0.02
+  reward_servo_rate_penalty_weight: 0.02  # penalty for jerky camera servo movement between ticks
   reward_facing_weight: 0.03
   reward_wall_proximity_penalty_weight: 0.002
   reward_reverse_penalty_weight: 0.1            # penalty for driving in reverse
   reward_obstacle_collision_enter_penalty: -0.6  # one-time penalty on contact with a wall/obstacle
   reward_obstacle_collision_stay_penalty: -0.004 # penalty per physics tick while contact continues
+  reward_obstacle_collision_terminate: 0   # 1 = hard mode: any obstacle contact ends the episode instead of the soft enter/stay penalties above
+  reward_obstacle_terminal_penalty: -5.0   # only applied when reward_obstacle_collision_terminate is 1
+  reward_near_ball_speed_penalty_weight: 0.05    # penalty for gas the closer the robot gets to the ball (prevents ramming it)
+  reward_ball_disturbance_speed_threshold: 0.3   # m/s; ball speed above this (while not held) is treated as "knocked"
+  reward_ball_disturbance_penalty_weight: 0.05
   reward_grab_success: 40.0
   reward_grab_hold_tick: 0.05    # small reward per step of continuous ball hold, before grab_hold_required_ticks is reached
   grab_hold_required_ticks: 25   # consecutive steps the gripper must hold the ball before grab counts as terminal success
@@ -100,7 +112,8 @@ environment_parameters:
   arena_spawn_clearance: 0.05
   arena_wall_height: 0.4
   arena_wall_thickness: 0.1
-  arena_zone_buffer_width: 1.0
+  arena_zone_buffer_width: 1.4  # must stay > 2 * arena_obstacle_keep_clear_radius (see ArenaGenerator.GetDividerPoint),
+                                # otherwise the guaranteed divider box can spawn too close to the robot/ball
   arena_divider_jitter: 0.3
   arena_min_robot_ball_distance: 3.0
   arena_max_spawn_attempts: 30
@@ -128,6 +141,8 @@ environment_parameters:
   dr_drive_smoothing_min: 5.0  # drive inertia: TrackController.maxPwmStep (base 15)
   dr_drive_smoothing_max: 30.0
   dr_motor_asymmetry: 0.1      # left/right effective-speed mismatch at the same PWM, +-10%, sampled independently per side
+  dr_track_friction_min: 0.35   # tile/linoleum on the low end, tracks slip and lose part of commanded speed
+  dr_track_friction_max: 1.0   # 1.0 = full traction, no slip (carpet-like grip)
   dr_ir_threshold_asymmetry: 0.1  # +-10% jitter on each IR sensor's trigger distance, resampled on every individual reading (left/right/gripper independent) around sensor_ir_obstacle_distance/sensor_ir_gripper_distance
 
   # Ball mass and scale — multipliers relative to the values already set on the scene.
@@ -138,6 +153,11 @@ environment_parameters:
 
   # Ultrasonic (sonar) noise — white noise amplitude +- applied to the normalized distance (0..1).
   dr_us_noise_amplitude: 0.05
+
+  # YOLO ball detection noise — +- jitter added directly to HorizontalAngle/NormalizedDistance
+  # (bounding-box center / monocular size-based distance estimate are never perfectly precise).
+  dr_cam_angle_noise_amplitude: 0.03
+  dr_cam_distance_noise_amplitude: 0.07
 
   # YOLO burst dropout: once the robot spins faster than the threshold, with the given chance we
   # blind the ball observations for a random number of steps.

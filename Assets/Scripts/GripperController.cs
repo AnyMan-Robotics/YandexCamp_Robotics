@@ -52,25 +52,20 @@ public class GripperController : MonoBehaviour
         pendingCommand = 0;
     }
 
-    private void Update()
-    {
-        if (sensors == null)
-        {
-            return;
-        }
-
-        if (pendingCommand == 1 && !isHoldingBall && sensors.GripperHasBall)
-        {
-            TryGrabBall();
-        }
-        else if (pendingCommand == 2 && isHoldingBall)
-        {
-            ReleaseBall();
-        }
-    }
-
     private void FixedUpdate()
     {
+        if (sensors != null)
+        {
+            if (pendingCommand == 1 && !isHoldingBall && sensors.GripperHasBall)
+            {
+                TryGrabBall();
+            }
+            else if (pendingCommand == 2 && isHoldingBall)
+            {
+                ReleaseBall();
+            }
+        }
+
         // Мяч НЕ делаем дочерним объектом робота: Rigidbody-ребёнок под Rigidbody-родителем
         // не поддерживается физикой Unity и вызывает дрожание. Вместо этого "ведём" мяч
         // вручную через MovePosition/MoveRotation, оставляя его top-level объектом.
