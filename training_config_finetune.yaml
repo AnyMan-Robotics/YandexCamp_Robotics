@@ -93,7 +93,7 @@ environment_parameters:
   reward_obstacle_collision_stay_penalty: -0.016 # penalty per physics tick while contact continues
   reward_obstacle_collision_terminate: 1   # 1 = hard mode: any obstacle contact ends the episode instead of the soft enter/stay penalties above
   reward_obstacle_terminal_penalty: -20   # only applied when reward_obstacle_collision_terminate is 1
-  reward_near_ball_speed_penalty_weight: 0.02    # penalty for gas the closer the robot gets to the ball (prevents ramming it)
+  reward_near_ball_speed_penalty_weight: 0    # penalty for gas the closer the robot gets to the ball (prevents ramming it)
   reward_ball_disturbance_speed_threshold: 0   # m/s; ball speed above this (while not held) is treated as "knocked"
   reward_ball_disturbance_penalty_weight: 0
   reward_grab_success: 40.0
