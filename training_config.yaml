@@ -24,8 +24,8 @@ behaviors:
         strength: 1.0
     keep_checkpoints: 5
     max_steps: 50000000
-    time_horizon: 1000
-    summary_freq: 20000
+    time_horizon: 4000
+    summary_freq: 40000
 
 # env_settings:
 #   env_path: null
@@ -57,10 +57,10 @@ environment_parameters:
   arena_spacing_z: 9.0
 
   # --- Sensors (VirtualSensors) ---
-  sensor_us_max_distance: 3.0
+  sensor_us_max_distance: 5.0
   sensor_us_ray_count: 5
   sensor_us_cone_angle: 30.0
-  sensor_ir_obstacle_distance: 0.15
+  sensor_ir_obstacle_distance: 0.29
   sensor_ir_gripper_distance: 0.08
 
   # --- RobotBrain: camera servo ---
@@ -72,6 +72,10 @@ environment_parameters:
                             # Keep at 0 during real training — ArenaSpawner runs many parallel
                             # arenas, each with its own DiagnosticLogger; only enable this for a
                             # single-arena manual test drive.
+  debug_logging_enabled: 0 # 1 = RobotBrain writes [RobotBrain][...] Debug.Log lines (Obs/Reward/etc)
+                            # to the player's run_logs/*.log every tick. Keep at 0 during real
+                            # training — with many parallel arenas this floods the log; only enable
+                            # for a single-arena manual test drive.
 
   # --- RobotBrain: reward shaping ---
   # grabSuccessReward must clearly dominate the shaping reward accumulated over an episode —
@@ -79,21 +83,21 @@ environment_parameters:
   reward_near_threshold: 1.0
   reward_distance_near_weight: 6
   reward_distance_far_weight: 3
-  reward_step_penalty: -0.0004
+  reward_step_penalty: -0.0017
   reward_action_rate_penalty_weight: 0.02
-  reward_servo_rate_penalty_weight: 0.02  # penalty for jerky camera servo movement between ticks
-  reward_facing_weight: 0.03
-  reward_wall_proximity_penalty_weight: 0.002
-  reward_reverse_penalty_weight: 0.1            # penalty for driving in reverse
-  reward_obstacle_collision_enter_penalty: -0.6  # one-time penalty on contact with a wall/obstacle
-  reward_obstacle_collision_stay_penalty: -0.004 # penalty per physics tick while contact continues
-  reward_obstacle_collision_terminate: 0   # 1 = hard mode: any obstacle contact ends the episode instead of the soft enter/stay penalties above
-  reward_obstacle_terminal_penalty: -5.0   # only applied when reward_obstacle_collision_terminate is 1
-  reward_near_ball_speed_penalty_weight: 0.05    # penalty for gas the closer the robot gets to the ball (prevents ramming it)
-  reward_ball_disturbance_speed_threshold: 0.3   # m/s; ball speed above this (while not held) is treated as "knocked"
-  reward_ball_disturbance_penalty_weight: 0.05
+  reward_servo_rate_penalty_weight: 0.04  # penalty for jerky camera servo movement between ticks
+  reward_facing_weight: 0.014
+  reward_wall_proximity_penalty_weight: 0.003
+  reward_reverse_penalty_weight: 0.2            # penalty for driving in reverse
+  reward_obstacle_collision_enter_penalty: -2  # one-time penalty on contact with a wall/obstacle
+  reward_obstacle_collision_stay_penalty: -0.016 # penalty per physics tick while contact continues
+  reward_obstacle_collision_terminate: 1   # 1 = hard mode: any obstacle contact ends the episode instead of the soft enter/stay penalties above
+  reward_obstacle_terminal_penalty: -20   # only applied when reward_obstacle_collision_terminate is 1
+  reward_near_ball_speed_penalty_weight: 0.02    # penalty for gas the closer the robot gets to the ball (prevents ramming it)
+  reward_ball_disturbance_speed_threshold: 0   # m/s; ball speed above this (while not held) is treated as "knocked"
+  reward_ball_disturbance_penalty_weight: 0
   reward_grab_success: 40.0
-  reward_grab_hold_tick: 0.05    # small reward per step of continuous ball hold, before grab_hold_required_ticks is reached
+  reward_grab_hold_tick: 0.5    # small reward per step of continuous ball hold, before grab_hold_required_ticks is reached
   grab_hold_required_ticks: 25   # consecutive steps the gripper must hold the ball before grab counts as terminal success
   reward_fall_penalty: -2.0
   reward_ball_lost_penalty: -3.0
@@ -117,14 +121,14 @@ environment_parameters:
   arena_divider_jitter: 0.3
   arena_min_robot_ball_distance: 3.0
   arena_max_spawn_attempts: 30
-  arena_min_obstacles: 3
-  arena_max_obstacles: 7
+  arena_min_obstacles: 6
+  arena_max_obstacles: 10
   arena_obstacle_min_size_x: 0.1
-  arena_obstacle_min_size_y: 0.2
-  arena_obstacle_min_size_z: 0.2
-  arena_obstacle_max_size_x: 0.5
-  arena_obstacle_max_size_y: 0.5
-  arena_obstacle_max_size_z: 0.5
+  arena_obstacle_min_size_y: 0.3
+  arena_obstacle_min_size_z: 0.15
+  arena_obstacle_max_size_x: 0.4
+  arena_obstacle_max_size_y: 0.3
+  arena_obstacle_max_size_z: 0.4
   arena_obstacle_keep_clear_radius: 0.6
   arena_obstacle_min_separation: 0.4
   arena_obstacle_max_placement_attempts: 20
@@ -140,10 +144,10 @@ environment_parameters:
   dr_turn_speed_max: 160.0
   dr_drive_smoothing_min: 5.0  # drive inertia: TrackController.maxPwmStep (base 15)
   dr_drive_smoothing_max: 30.0
-  dr_motor_asymmetry: 0.1      # left/right effective-speed mismatch at the same PWM, +-10%, sampled independently per side
+  dr_motor_asymmetry: 0.15      # left/right effective-speed mismatch at the same PWM, +-10%, sampled independently per side
   dr_track_friction_min: 0.35   # tile/linoleum on the low end, tracks slip and lose part of commanded speed
   dr_track_friction_max: 1.0   # 1.0 = full traction, no slip (carpet-like grip)
-  dr_ir_threshold_asymmetry: 0.1  # +-10% jitter on each IR sensor's trigger distance, resampled on every individual reading (left/right/gripper independent) around sensor_ir_obstacle_distance/sensor_ir_gripper_distance
+  dr_ir_threshold_asymmetry: 0.05  # +-5% jitter on each IR sensor's trigger distance, resampled on every individual reading (left/right/gripper independent) around sensor_ir_obstacle_distance/sensor_ir_gripper_distance
 
   # Ball mass and scale — multipliers relative to the values already set on the scene.
   dr_ball_mass_scale_min: 0.5

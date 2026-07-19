@@ -403,7 +403,11 @@ PrefabInstance:
     - target: {fileID: 410484060197111687, guid: 634fde8c6a21dc38e90ef6c0fba1e7af, type: 3}
       propertyPath: m_Model
       value: 
-      objectReference: {fileID: 5022602860645237092, guid: 6eb1c0bb774ddc3b6a463632a42b5f54, type: 3}
+      objectReference: {fileID: 5022602860645237092, guid: 8649b1a89b13ef2839b99dc835548895, type: 3}
+    - target: {fileID: 410484060197111687, guid: 634fde8c6a21dc38e90ef6c0fba1e7af, type: 3}
+      propertyPath: m_BehaviorType
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 1308068863259770835, guid: 634fde8c6a21dc38e90ef6c0fba1e7af, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0.00036

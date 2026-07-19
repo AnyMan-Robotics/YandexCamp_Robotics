@@ -130,6 +130,10 @@ public class RobotBrain : Agent
     private Vector3 ballBaseScale = Vector3.one;
 
     [Header("Debug")]
+    // Значение по умолчанию для ручного тестирования в Editor без mlagents-learn — при реальном
+    // обучении переопределяется через environment_parameters (debug_logging_enabled, см.
+    // LoadEnvironmentParameters()), т.к. билды плеера параметризуются на лету, а не пересобираются
+    // под каждый запуск.
     [SerializeField] private bool debugLogging = true;
 
     private Vector3 episodeStartPosition;
@@ -394,6 +398,7 @@ public class RobotBrain : Agent
         servoMaxAngle = envParams.GetWithDefault("servo_max_angle", servoMaxAngle);
 
         diagLoggingEnabled = envParams.GetWithDefault("diag_logging_enabled", diagLoggingEnabled ? 1f : 0f) > 0.5f;
+        debugLogging = envParams.GetWithDefault("debug_logging_enabled", debugLogging ? 1f : 0f) > 0.5f;
 
         nearThreshold = envParams.GetWithDefault("reward_near_threshold", nearThreshold);
         distanceRewardNearWeight = envParams.GetWithDefault("reward_distance_near_weight", distanceRewardNearWeight);

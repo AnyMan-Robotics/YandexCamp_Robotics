@@ -67,6 +67,12 @@ environment_parameters:
   servo_rotation_speed: 90.0
   servo_max_angle: 60.0
 
+  # --- RobotBrain: debug logging ---
+  debug_logging_enabled: 0 # 1 = RobotBrain writes [RobotBrain][...] Debug.Log lines (Obs/Reward/etc)
+                            # to the player's run_logs/*.log every tick. Keep at 0 during real
+                            # training — with many parallel arenas this floods the log; only enable
+                            # for a single-arena manual test drive.
+
   # --- RobotBrain: reward shaping ---
   # grabSuccessReward must clearly dominate the shaping reward accumulated over an episode —
   # otherwise "careful wandering" could rival an actual successful grab in total reward.
