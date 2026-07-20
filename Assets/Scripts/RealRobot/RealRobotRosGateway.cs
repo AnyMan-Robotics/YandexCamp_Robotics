@@ -150,6 +150,21 @@ namespace YandexCamp.Robotics.RealRobot
                 return;
             }
 
+            // Mirrors GripperController.Update() in sim: there, "close" (pendingCommand == 1)
+            // only actually grabs if sensors.GripperHasBall is true, and "open" only releases
+            // if isHoldingBall is true — otherwise it's a no-op. The policy relies on this gate
+            // and will happily emit "close" while just searching/approaching, trusting that
+            // nothing happens unless the ball is really in the gripper. Without the same gate
+            // here, every such attempt physically drove the real servo.
+            if (state == RobotArmCommand.CloseAndRaise && !LatestSensors.gripperIrActive)
+            {
+                return;
+            }
+            if (state == RobotArmCommand.OpenAndLower && CurrentArmState != RobotArmCommand.CloseAndRaise)
+            {
+                return;
+            }
+
             EnsureInitialized();
             // Robot-side contract: 1 = open + lower, 2 = close + raise.
             ros.Publish(armTopic, new Int32Msg((int)state));
