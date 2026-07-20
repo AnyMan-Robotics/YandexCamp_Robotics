@@ -26,6 +26,8 @@ namespace YandexCamp.Robotics.RealRobot
         private float smoothedUltrasonic = 1f;
         private float previousSmoothedUltrasonic = 1f;
         private float nextObservationLogTime;
+        private float lastEmittedThrottle;
+        private float lastEmittedSteering;
 
         public override void Initialize()
         {
@@ -90,8 +92,12 @@ namespace YandexCamp.Robotics.RealRobot
                 visible ? 1f : 0f,
                 gateway != null ? gateway.CameraYawNormalized : 0f,
                 HasCapturedBall(rangesFresh, ranges) ? 1f : 0f,
-                controlHub != null ? controlHub.LastAppliedCommand.throttle : 0f,
-                controlHub != null ? controlHub.LastAppliedCommand.steering : 0f,
+                // Proprioceptive: команда, которую сама политика скомандовала в прошлом шаге
+                // (как RobotBrain.previousGas/previousSteer в симуляции) — а не
+                // controlHub.LastAppliedCommand, который может быть переопределён
+                // арбитражем режима/протухшей телеметрией и не отражает решение политики.
+                lastEmittedThrottle,
+                lastEmittedSteering,
                 timeSinceLastSeen,
                 ultrasonicClosingRate,
                 searchHeadingDegrees / 180f
@@ -120,6 +126,9 @@ namespace YandexCamp.Robotics.RealRobot
             float cameraVelocity = actions.ContinuousActions.Length > 2
                 ? actions.ContinuousActions[2]
                 : 0f;
+
+            lastEmittedThrottle = throttle;
+            lastEmittedSteering = steering;
 
             RobotArmCommand arm = RobotArmCommand.None;
             if (actions.DiscreteActions.Length > 0)
@@ -164,6 +173,17 @@ namespace YandexCamp.Robotics.RealRobot
             controlHub ??= GetComponent<RealRobotControlHub>();
             gateway ??= GetComponent<RealRobotRosGateway>();
             yolo ??= GetComponent<RealYoloReceiver>();
+
+            if (controlHub == null || gateway == null || yolo == null)
+            {
+                Debug.LogError(
+                    "[RealRobot] RealRobotAgent is missing a required component " +
+                    $"(controlHub={controlHub != null}, gateway={gateway != null}, " +
+                    $"yolo={yolo != null}) — disabling to avoid driving on default/empty " +
+                    "observations.",
+                    this);
+                enabled = false;
+            }
         }
 
         private void ResetObservationState()
@@ -171,6 +191,8 @@ namespace YandexCamp.Robotics.RealRobot
             lastKnownAngle = 0f;
             timeSinceLastSeen = 0f;
             searchHeadingDegrees = 0f;
+            lastEmittedThrottle = 0f;
+            lastEmittedSteering = 0f;
             smoothedUltrasonic = gateway != null && gateway.SensorsAreFresh()
                 ? gateway.LatestSensors.ultrasonicNormalized
                 : 1f;

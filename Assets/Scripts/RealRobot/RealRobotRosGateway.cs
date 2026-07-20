@@ -24,7 +24,7 @@ namespace YandexCamp.Robotics.RealRobot
         [Min(1)] [SerializeField] private int rosPort = 10000;
 
         [Header("Drive calibration")]
-        [Min(0.01f)] [SerializeField] private float maximumLinearMetersPerSecond = 0.35f;
+        [Min(0.01f)] [SerializeField] private float maximumLinearMetersPerSecond = 0.25f;
         [Min(0.01f)] [SerializeField] private float maximumAngularRadiansPerSecond = 1f;
         [Tooltip("Matches the proven scripts_vanya ROS bridge and prevents one track dropping into the motor dead zone while steering.")]
         [Range(0.05f, 1f)] [SerializeField] private float turnSensitivity = 0.25f;
@@ -36,8 +36,18 @@ namespace YandexCamp.Robotics.RealRobot
         [Header("Camera calibration")]
         [Tooltip("The robot-side node expects a normalized target in [-1, 1], not degrees.")]
         [Min(0.05f)] [SerializeField] private float cameraNormalizedSpeedPerSecond = 1.5f;
+        [Tooltip("Must match training_config's servo_max_angle (degrees from center). " +
+                 "CameraYawNormalized (±1) represents ±this many degrees, matching " +
+                 "RobotBrain's obsServoAngle = servoAngle/servoMaxAngle. The robot-side " +
+                 "node's /cmd_camera_pan handler always maps normalized ±1 to a full ±90° " +
+                 "(target = 90 - yaw*90), so the outgoing wire value is rescaled by " +
+                 "servoMaxAngleDegrees/90 before publishing — CameraYawNormalized itself " +
+                 "(used for the observation) is left untouched at full ±1 range.")]
+        [Min(1f)] [SerializeField] private float servoMaxAngleDegrees = 60f;
         [SerializeField] private bool invertCamera;
         [Min(1f)] [SerializeField] private float cameraPublishRateHz = 20f;
+
+        private const float RobotSideFullRangeDegrees = 90f;
 
         [Header("Telemetry")]
         [Tooltip("Physical limit reported by unity_master_team2.py.")]
@@ -202,7 +212,8 @@ namespace YandexCamp.Robotics.RealRobot
             }
 
             EnsureInitialized();
-            float value = invertCamera ? -CameraYawNormalized : CameraYawNormalized;
+            float wireScale = servoMaxAngleDegrees / RobotSideFullRangeDegrees;
+            float value = (invertCamera ? -CameraYawNormalized : CameraYawNormalized) * wireScale;
             ros.Publish(cameraTopic, new Float32Msg(value));
             nextCameraPublishTime = Time.unscaledTime + 1f / cameraPublishRateHz;
         }
@@ -338,6 +349,7 @@ namespace YandexCamp.Robotics.RealRobot
             maximumAngularRadiansPerSecond = Mathf.Max(0.01f, maximumAngularRadiansPerSecond);
             turnSensitivity = Mathf.Clamp(turnSensitivity, 0.05f, 1f);
             publishRateHz = Mathf.Max(1f, publishRateHz);
+            servoMaxAngleDegrees = Mathf.Max(1f, servoMaxAngleDegrees);
             cameraPublishRateHz = Mathf.Max(1f, cameraPublishRateHz);
             ultrasonicHardwareMaximumMeters =
                 Mathf.Max(0.1f, ultrasonicHardwareMaximumMeters);

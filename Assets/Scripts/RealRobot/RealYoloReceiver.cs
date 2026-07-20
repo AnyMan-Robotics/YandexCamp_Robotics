@@ -127,6 +127,16 @@ namespace YandexCamp.Robotics.RealRobot
             {
                 udpClient = new UdpClient(udpPort);
                 udpClient.Client.ReceiveTimeout = 250;
+                if (!running)
+                {
+                    // OnDisable() already ran and closed a still-null udpClient before this
+                    // thread reached the bind above — close it ourselves so the port isn't
+                    // left open for the process lifetime.
+                    udpClient.Close();
+                    udpClient = null;
+                    return;
+                }
+
                 IPEndPoint endpoint = new IPEndPoint(IPAddress.Any, 0);
                 while (running)
                 {

@@ -12,8 +12,6 @@ namespace YandexCamp.Robotics.RealRobot
         [Header("Safety")]
         [Min(0.05f)] [SerializeField] private float sourceCommandTimeoutSeconds = 0.30f;
         [SerializeField] private bool requireFreshTelemetryForDrive = true;
-        [Min(0.02f)] [SerializeField] private float emergencyUltrasonicDistanceMeters = 0.15f;
-        [SerializeField] private bool stopForwardMotionOnEitherIr = true;
 
         public RobotControlMode Mode { get; private set; }
         public bool EmergencyStopActive { get; private set; }
@@ -107,23 +105,13 @@ namespace YandexCamp.Robotics.RealRobot
                 return RealRobotCommand.Stop;
             }
 
-            RealSensorSnapshot sensors = gateway.LatestSensors;
+            // Газ полностью в ведении обученной политики (как и в симуляции, где УЗ/ИК
+            // никогда не глушат актуацию напрямую, только штрафуют награду) — здесь
+            // остаётся только защита от протухшей/отсутствующей телеметрии и ручной E-Stop.
             if (requireFreshTelemetryForDrive && !gateway.SensorsAreFresh())
             {
                 command.throttle = 0f;
                 command.steering = 0f;
-            }
-
-            if (command.throttle > 0f && sensors.valid)
-            {
-                bool ultrasonicStop =
-                    sensors.ultrasonicMeters <= emergencyUltrasonicDistanceMeters;
-                bool irStop = stopForwardMotionOnEitherIr &&
-                              (sensors.leftIrObstacle || sensors.rightIrObstacle);
-                if (ultrasonicStop || irStop)
-                {
-                    command.throttle = 0f;
-                }
             }
 
             return command;
@@ -148,8 +136,6 @@ namespace YandexCamp.Robotics.RealRobot
         private void OnValidate()
         {
             sourceCommandTimeoutSeconds = Mathf.Max(0.05f, sourceCommandTimeoutSeconds);
-            emergencyUltrasonicDistanceMeters =
-                Mathf.Max(0.02f, emergencyUltrasonicDistanceMeters);
         }
     }
 }

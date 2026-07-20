@@ -496,8 +496,6 @@ MonoBehaviour:
   initialMode: 0
   sourceCommandTimeoutSeconds: 0.3
   requireFreshTelemetryForDrive: 1
-  emergencyUltrasonicDistanceMeters: 0.15
-  stopForwardMotionOnEitherIr: 1
 --- !u!114 &1772948723
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -518,7 +516,7 @@ MonoBehaviour:
   overrideConnectionSettings: 1
   robotIpAddress: 192.168.2.156
   rosPort: 10000
-  maximumLinearMetersPerSecond: 0.35
+  maximumLinearMetersPerSecond: 0.25
   maximumAngularRadiansPerSecond: 1
   turnSensitivity: 0.25
   invertThrottle: 0
@@ -526,6 +524,7 @@ MonoBehaviour:
   deadZone: 0.02
   publishRateHz: 20
   cameraNormalizedSpeedPerSecond: 1.5
+  servoMaxAngleDegrees: 60
   invertCamera: 0
   cameraPublishRateHz: 20
   ultrasonicHardwareMaximumMeters: 5

@@ -31,7 +31,8 @@ namespace YandexCamp.Robotics.RealRobot
                 : RealRobotCommand.Stop;
             string text =
                 $"MODE: {controlHub?.Mode}   E-STOP: {controlHub?.EmergencyStopActive}\n" +
-                $"ROS sensors fresh: {gateway.SensorsAreFresh()}\n" +
+                $"ROS sensors fresh: {gateway.SensorsAreFresh()}   " +
+                $"ROS connection error: {gateway.HasConnectionError}\n" +
                 $"US: {s.ultrasonicMeters:F2} m ({s.ultrasonicNormalized:F3})\n" +
                 $"IR left/right/gripper: {(s.leftIrObstacle ? 1 : 0)} / " +
                 $"{(s.rightIrObstacle ? 1 : 0)} / {(s.gripperIrActive ? 1 : 0)}\n" +
