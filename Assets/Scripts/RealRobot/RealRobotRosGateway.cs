@@ -26,7 +26,7 @@ namespace YandexCamp.Robotics.RealRobot
         [Header("Drive calibration")]
         [Min(0.01f)] [SerializeField] private float maximumLinearMetersPerSecond = 0.25f;
         [Min(0.01f)] [SerializeField] private float maximumAngularRadiansPerSecond = 1f;
-        [Tooltip("Matches the proven scripts_vanya ROS bridge and prevents one track dropping into the motor dead zone while steering.")]
+        [Tooltip("Empirically tuned to prevent one track from dropping into the motor dead zone while steering.")]
         [Range(0.05f, 1f)] [SerializeField] private float turnSensitivity = 0.25f;
         [SerializeField] private bool invertThrottle;
         [SerializeField] private bool invertSteering;
@@ -66,6 +66,7 @@ namespace YandexCamp.Robotics.RealRobot
         public RobotArmCommand CurrentArmState { get; private set; } = RobotArmCommand.None;
         public bool IsInitialized => ros != null;
         public bool HasConnectionError => ros != null && ros.HasConnectionError;
+        public bool HasConnectionThread => ros != null && ros.HasConnectionThread;
         public float MaximumAngularRadiansPerSecond => maximumAngularRadiansPerSecond;
         public float MaximumLinearMetersPerSecond => maximumLinearMetersPerSecond;
         public float TurnSensitivity => turnSensitivity;
@@ -326,6 +327,20 @@ namespace YandexCamp.Robotics.RealRobot
             {
                 InitializeRos();
             }
+        }
+
+        [ContextMenu("Reconnect ROS")]
+        public void Reconnect()
+        {
+            EnsureInitialized();
+            ros.Disconnect();
+            string ipAddress = overrideConnectionSettings
+                ? robotIpAddress.Trim()
+                : ros.RosIPAddress;
+            int port = overrideConnectionSettings
+                ? Mathf.Max(1, rosPort)
+                : ros.RosPort;
+            ros.Connect(ipAddress, port);
         }
 
         private void OnDisable()
