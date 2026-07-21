@@ -1,0 +1,212 @@
+default_settings: null
+behaviors:
+  GFSX_Brain:
+    trainer_type: ppo
+    hyperparameters:
+      batch_size: 2048
+      buffer_size: 40960
+      learning_rate: 0.00025
+      beta: 0.005
+      epsilon: 0.2
+      lambd: 0.95
+      num_epoch: 3
+      learning_rate_schedule: linear
+    network_settings:
+      normalize: true
+      hidden_units: 256
+      num_layers: 3
+      memory:
+        sequence_length: 256
+        memory_size: 256
+    reward_signals:
+      extrinsic:
+        gamma: 0.99
+        strength: 1.0
+    keep_checkpoints: 5
+    max_steps: 50000000
+    time_horizon: 4000
+    summary_freq: 40000
+
+# env_settings:
+#   env_path: null
+#   env_args: null
+#   base_port: 5005
+#   num_envs: 1
+#   num_areas: 1
+#   timeout_wait: 60
+#   seed: -1
+#   max_lifetime_restarts: 10
+#   restarts_rate_limit_n: 1
+#   restarts_rate_limit_period_s: 60
+# engine_settings:
+#   width: 84
+#   height: 84
+#   quality_level: 5
+#   time_scale: 20
+#   target_frame_rate: -1
+#   capture_frame_rate: 60
+#   no_graphics: false
+#   no_graphics_monitor: false
+
+
+environment_parameters:
+  # --- ArenaSpawner: number of parallel training arenas ---
+  arena_rows: 5
+  arena_columns: 5
+  arena_spacing_x: 8.0
+  arena_spacing_z: 9.0
+
+  # --- Sensors (VirtualSensors) ---
+  sensor_us_max_distance: 5.0
+  sensor_us_ray_count: 5
+  sensor_us_cone_angle: 30.0
+  sensor_ir_obstacle_distance: 0.29
+  sensor_ir_gripper_distance: 0.08
+
+  # --- RobotBrain: camera servo ---
+  servo_rotation_speed: 90.0
+  servo_max_angle: 60.0
+
+  # --- RobotBrain: diagnostic CSV logging (DiagnosticLogger, see P6_DR_Tuning_Guide.md) ---
+  diag_logging_enabled: 0  # 1 = write per-step CSV telemetry to diagnostic_log_<arena>.csv.
+                            # Keep at 0 during real training — ArenaSpawner runs many parallel
+                            # arenas, each with its own DiagnosticLogger; only enable this for a
+                            # single-arena manual test drive.
+  debug_logging_enabled: 0 # 1 = RobotBrain writes [RobotBrain][...] Debug.Log lines (Obs/Reward/etc)
+                            # to the player's run_logs/*.log every tick. Keep at 0 during real
+                            # training — with many parallel arenas this floods the log; only enable
+                            # for a single-arena manual test drive.
+
+  # --- RobotBrain: reward shaping ---
+  # grabSuccessReward must clearly dominate the shaping reward accumulated over an episode —
+  # otherwise "careful wandering" could rival an actual successful grab in total reward.
+  reward_near_threshold: 1.0
+  reward_distance_near_weight: 6
+  reward_distance_far_weight: 3
+  reward_step_penalty: -0.0017
+  reward_action_rate_penalty_weight: 0.02
+  reward_servo_rate_penalty_weight: 0.03  # penalty for jerky camera servo movement between ticks
+  reward_facing_weight: 0.014
+  reward_wall_proximity_penalty_weight: 0.003
+  reward_reverse_penalty_weight: 0.2            # penalty for driving in reverse
+  reward_obstacle_collision_enter_penalty: -2  # one-time penalty on contact with a wall/obstacle
+  reward_obstacle_collision_stay_penalty: -0.016 # penalty per physics tick while contact continues
+  reward_obstacle_collision_terminate: 0   # 1 = hard mode: any obstacle contact ends the episode instead of the soft enter/stay penalties above
+  reward_obstacle_terminal_penalty: -10   # only applied when reward_obstacle_collision_terminate is 1
+  reward_near_ball_speed_penalty_weight: 0.02    # penalty for gas the closer the robot gets to the ball (prevents ramming it)
+  reward_ball_disturbance_speed_threshold: 0   # m/s; ball speed above this (while not held) is treated as "knocked"
+  reward_ball_disturbance_penalty_weight: 0
+  reward_grab_success: 40.0
+  reward_grab_hold_tick: 0.5    # small reward per step of continuous ball hold, before grab_hold_required_ticks is reached
+  grab_hold_required_ticks: 25   # consecutive steps the gripper must hold the ball before grab counts as terminal success
+  reward_fall_penalty: -2.0
+  reward_ball_lost_penalty: -3.0
+
+  # --- RobotBrain: episode / arena limits ---
+  episode_arena_fall_height: -1.0
+  episode_max_arena_distance: 20.0
+  episode_time_limit: 300
+  episode_timeout_penalty: -1.0
+
+  # --- ArenaGenerator ---
+  arena_size_x: 5.0
+  arena_size_z: 6.0
+  arena_floor_thickness: 0.2
+  arena_edge_margin: 0.5
+  arena_spawn_clearance: 0.05
+  arena_wall_height: 0.4
+  arena_wall_thickness: 0.1
+  arena_zone_buffer_width: 1.4  # must stay > 2 * arena_obstacle_keep_clear_radius (see ArenaGenerator.GetDividerPoint),
+                                # otherwise the guaranteed divider box can spawn too close to the robot/ball
+  arena_divider_jitter: 0.3
+  arena_min_robot_ball_distance: 3.0
+  arena_max_spawn_attempts: 30
+  arena_min_obstacles: 6
+  arena_max_obstacles: 10
+  arena_obstacle_min_size_x: 0.1
+  arena_obstacle_min_size_y: 0.3
+  arena_obstacle_min_size_z: 0.15
+  arena_obstacle_max_size_x: 0.4
+  arena_obstacle_max_size_y: 0.3
+  arena_obstacle_max_size_z: 0.4
+  arena_obstacle_keep_clear_radius: 0.6
+  arena_obstacle_min_separation: 0.4
+  arena_obstacle_max_placement_attempts: 20
+
+  dr_enabled: 1
+  
+  # Robot mass (kg) and motor parameters — randomized at the start of each episode.
+  dr_robot_mass_min: 1.0
+  dr_robot_mass_max: 4.0
+  dr_move_speed_min: 0.35      # base moveSpeed is 0.57 m/s, +-40%
+  dr_move_speed_max: 0.8
+  dr_turn_speed_min: 80.0      # base turnSpeed is 120 deg/s
+  dr_turn_speed_max: 160.0
+  dr_drive_smoothing_min: 5.0  # drive inertia: TrackController.maxPwmStep (base 15)
+  dr_drive_smoothing_max: 30.0
+  dr_motor_pwm_gain_min: 0.85   # left/right independent PWM-domain gain (applied before deadzone/ramp, sampled once per episode), +-15% around 1.0
+  dr_motor_pwm_gain_max: 1.15
+  dr_track_friction_min: 0.35   # tile/linoleum on the low end, tracks slip and lose part of commanded speed
+  dr_track_friction_max: 1.0   # 1.0 = full traction, no slip (carpet-like grip)
+  dr_ir_threshold_asymmetry: 0.05  # +-5% jitter on each IR sensor's trigger distance, resampled on every individual reading (left/right/gripper independent) around sensor_ir_obstacle_distance/sensor_ir_gripper_distance
+
+  # Ball mass and scale — multipliers relative to the values already set on the scene.
+  dr_ball_mass_scale_min: 0.5
+  dr_ball_mass_scale_max: 2.0
+  dr_ball_scale_min: 0.8
+  dr_ball_scale_max: 1.2
+
+  # Ultrasonic (sonar) noise — white noise amplitude +- applied to the normalized distance (0..1).
+  dr_us_noise_amplitude: 0.05
+
+  # YOLO ball detection noise — +- jitter added directly to HorizontalAngle/NormalizedDistance
+  # (bounding-box center / monocular size-based distance estimate are never perfectly precise).
+  dr_cam_angle_noise_amplitude: 0.03
+  dr_cam_distance_noise_amplitude: 0.07
+
+  # Camera field of view — randomized once per episode, simulating lens/firmware variance between
+  # real robot instances. Horizontal FOV keeps SimulatedYoloCamera.horizontalFov (visibility cone)
+  # and the real Camera.fieldOfView in sync (its FOVAxisMode is Horizontal); vertical FOV only
+  # affects the visibility cone (viewport.y is never read anywhere).
+  dr_cam_horizontal_fov_min: 30.0  # base horizontalFov is 40 deg
+  dr_cam_horizontal_fov_max: 50.0
+  dr_cam_vertical_fov_min: 20.0    # base verticalFov is 30 deg
+  dr_cam_vertical_fov_max: 40.0
+
+  # Camera mounting tilt — offset in degrees relative to the prefab's baked-in 10 deg local-X
+  # tilt (not an absolute angle), simulating mounting-bracket variance between robot instances.
+  dr_cam_tilt_min: -6.0
+  dr_cam_tilt_max: 6.0
+
+  # YOLO burst dropout: once the robot spins faster than the threshold, with the given chance we
+  # blind the ball observations for a random number of steps.
+  dr_dropout_angular_speed_threshold: 20.0  # deg/s
+  dr_dropout_chance: 0.25
+  dr_dropout_min_steps: 5
+  dr_dropout_max_steps: 50
+
+  # Action latency queue — lag, in physics steps, between the policy's decision and it actually
+  # being applied (simulates Wi-Fi/ROS ping).
+  dr_action_latency_min_steps: 5
+  dr_action_latency_max_steps: 50
+
+  # Incoming sensor data latency (Wi-Fi/ROS ping ~300ms, affects US+IR+camera together — they
+  # arrive over the same network path on the real robot). Same unit as dr_action_latency_*_steps:
+  # 1 step = 1 physics tick = Time.fixedDeltaTime (0.02s) — NOT a decision period, despite the name
+  # (TakeActionsBetweenDecisions=1 means OnActionReceived/the observation buffer both tick every
+  # physics step, see RobotBrain.cs comments). 10-20 steps ~= 200-400ms, around the observed ~300ms.
+  dr_observation_latency_min_steps: 0
+  dr_observation_latency_max_steps: 0
+
+
+checkpoint_settings:
+  run_id: robot_training
+  initialize_from: null
+  load_model: false
+  resume: false
+  force: false
+  train_model: true
+  inference: false
+  results_dir: results
+
+debug: false

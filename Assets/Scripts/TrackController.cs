@@ -27,10 +27,13 @@ public class TrackController : MonoBehaviour
     private float currentLeftPwm = 0f;
     private float currentRightPwm = 0f;
 
-    // Асимметрия моторов (Domain Randomization) — множители эффективной скорости бортов при
-    // одинаковом ШИМ. 1 = моторы откалиброваны одинаково.
-    private float leftMotorScale = 1f;
-    private float rightMotorScale = 1f;
+    // Асимметрия моторов (Domain Randomization) — независимый коэффициент усиления ШИМ каждого
+    // борта (применяется на этапе 3 FixedUpdate(), ДО мёртвой зоны/порога старта/ограничения
+    // темпа) — на реальном моторе-драйвере разброс усиления проявляется именно на уровне сигнала
+    // ШИМ, а не как чистый постфактум-множитель скорости. 1 = моторы/драйверы откалиброваны
+    // одинаково.
+    private float leftPwmGain = 1f;
+    private float rightPwmGain = 1f;
 
     // Публичные сеттеры для Domain Randomization (RobotBrain.OnEpisodeBegin, см.
     // Третий день 15.07/P5_Domain_Randomization_Guide.md) — перед каждым эпизодом обучения
@@ -41,12 +44,15 @@ public class TrackController : MonoBehaviour
     // maxPwmStep ограничивает темп изменения ШИМ за тик — чем он меньше, тем "инертнее" привод
     // реагирует на команды. Domain Randomization использует его как аналог сглаживания/инерции.
     public float Smoothing { get => maxPwmStep; set => maxPwmStep = value; }
-    // Асимметрия моторов: множитель эффективной скорости каждого борта при одном и том же ШИМ.
-    // На реальном роботе левый и правый мотор/редуктор никогда не откалиброваны идеально одинаково
-    // (разброс щёток, трения, износа) — из-за этого робот на "прямой" команде газа без поворота
-    // всё равно немного уводит в сторону. 1 = нет асимметрии (значение по умолчанию).
-    public float LeftMotorScale { get => leftMotorScale; set => leftMotorScale = value; }
-    public float RightMotorScale { get => rightMotorScale; set => rightMotorScale = value; }
+    // Асимметрия моторов: независимый коэффициент усиления сигнала ШИМ каждого борта. На реальном
+    // роботе левый и правый мотор-драйвер никогда не откалиброваны идеально одинаково (разброс
+    // характеристик драйвера/щёток/трения) — из-за этого один и тот же командный ШИМ превращается
+    // в чуть разный фактический ШИМ на клеммах мотора. Коэффициент применяется В ДОМЕНЕ ШИМ (этап 3
+    // FixedUpdate(), до мёртвой зоны/порога старта/ограничения темпа), а не как постфактум-
+    // множитель скорости — так асимметрия реалистично взаимодействует с нелинейностями мёртвой
+    // зоны/разгона, как и на настоящем моторе. 1 = нет асимметрии (значение по умолчанию).
+    public float LeftPwmGain { get => leftPwmGain; set => leftPwmGain = value; }
+    public float RightPwmGain { get => rightPwmGain; set => rightPwmGain = value; }
 
     // Трение гусениц о пол (Domain Randomization). Покрытие арены на реальном роботе заранее не
     // известно и не измеримо (нет энкодеров хода) — этот коэффициент моделирует долю команды ШИМ,
@@ -97,9 +103,13 @@ public class TrackController : MonoBehaviour
         float targetLeftSpeed = linearTargetSpeed + angularTargetSpeed;
         float targetRightSpeed = linearTargetSpeed - angularTargetSpeed;
 
-        // 3. Перевод физической скорости в сырой сигнал ШИМ (PWM)
-        float targetLeftPwm = targetLeftSpeed * speedToPwmCoeff;
-        float targetRightPwm = targetRightSpeed * speedToPwmCoeff;
+        // 3. Перевод физической скорости в сырой сигнал ШИМ (PWM). Коэффициент усиления ШИМ
+        // (leftPwmGain/rightPwmGain, Domain Randomization) применяется именно здесь, ДО клампа/
+        // мёртвой зоны/порога старта/ограничения темпа (см. ProcessMotorPwm() и MoveTowards ниже) —
+        // так имитируется реальная асимметрия драйвера мотора на уровне сигнала ШИМ, взаимодействуя
+        // с этими нелинейностями так же, как на настоящем железе.
+        float targetLeftPwm = targetLeftSpeed * speedToPwmCoeff * leftPwmGain;
+        float targetRightPwm = targetRightSpeed * speedToPwmCoeff * rightPwmGain;
 
         // Ограничиваем аппаратные рамки ШИМ до [-100%, 100%]
         targetLeftPwm = Mathf.Clamp(targetLeftPwm, -100f, 100f);
@@ -113,12 +123,12 @@ public class TrackController : MonoBehaviour
         currentLeftPwm = Mathf.MoveTowards(currentLeftPwm, targetLeftPwm, maxPwmStep);
         currentRightPwm = Mathf.MoveTowards(currentRightPwm, targetRightPwm, maxPwmStep);
 
-        // 6. ОБРАТНЫЙ ПЕРЕВОД: Получаем эффективную скорость из сглаженного PWM. Асимметрия
-        // моторов применяется именно здесь — калибровочный коэффициент speedToPwmCoeff у нас один
-        // на оба борта (команда/целевой ШИМ считаются симметрично), а физическая реализация
-        // "сколько борт реально проехал при этом ШИМ" на реальном железе отличается по бортам.
-        float effLeftSpeed = (currentLeftPwm / speedToPwmCoeff) * leftMotorScale * trackFriction;
-        float effRightSpeed = (currentRightPwm / speedToPwmCoeff) * rightMotorScale * trackFriction;
+        // 6. ОБРАТНЫЙ ПЕРЕВОД: получаем эффективную скорость из сглаженного ШИМ. Асимметрия
+        // моторов уже учтена выше, на этапе 3, в домене ШИМ (см. leftPwmGain/rightPwmGain) —
+        // speedToPwmCoeff здесь один и тот же на оба борта, остаётся только трение гусениц о пол
+        // (общее для обоих бортов).
+        float effLeftSpeed = (currentLeftPwm / speedToPwmCoeff) * trackFriction;
+        float effRightSpeed = (currentRightPwm / speedToPwmCoeff) * trackFriction;
 
         // Пересчитываем результирующую линейную и угловую скорость робота
         float effLinearSpeed = (effLeftSpeed + effRightSpeed) / 2f;

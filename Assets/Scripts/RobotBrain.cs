@@ -24,13 +24,26 @@ public class RobotBrain : Agent
     [Tooltip("Если задан, каждый эпизод стартует со случайной раскладки (спавн робота/мяча, препятствия). Если не задан — используется фиксированная точка старта из сцены.")]
     [SerializeField] private ArenaGenerator arenaGenerator;
 
+    [Header("Telemetry")]
+    [Tooltip("Включает CSV-телеметрию через DiagnosticLogger (см. компонент на этом же GameObject) для " +
+             "одиночного ручного тестового заезда. Во время обучения через mlagents-learn держите выключенным — " +
+             "ArenaSpawner поднимает несколько параллельных копий арены, каждая со своим DiagnosticLogger. Если " +
+             "training_config.yaml явно передаёт environment_parameters.diag_logging_enabled, это значение " +
+             "переопределяется в LoadEnvironmentParameters() и выигрывает над чекбоксом здесь.")]
+    [SerializeField] private bool diagLoggingEnabled = false;
+
     private Rigidbody rb;
     private DiagnosticLogger diagLogger;
-    // Включение CSV-телеметрии DiagnosticLogger — по умолчанию выключено (см. LoadEnvironmentParameters,
-    // diag_logging_enabled). Держим выключенным во время реального обучения: ArenaSpawner поднимает
-    // несколько параллельных копий арены, каждая со своим DiagnosticLogger — включать стоит только для
-    // одиночного ручного тестового заезда.
-    private bool diagLoggingEnabled = false;
+
+    // Снимок вектора наблюдений, переданного политике на этом шаге — заполняется в конце
+    // CollectObservations() и читается в OnActionReceived() при вызове diagLogger.LogStep().
+    // Нужен отдельно от локальных переменных CollectObservations(), т.к. к моменту
+    // OnActionReceived() поля вроде previousGas/previousSteer уже перезаписаны текущим
+    // действием — без снимка лог писал бы "последний газ/руль" равным только что применённому,
+    // а не тому, что реально видела политика как часть наблюдения.
+    private float logUS, logBallAngle, logBallDist, logLastKnownAngle, logCamYaw;
+    private float logLastGas, logLastSteer, logTimeSinceLastSeen, logUsClosingRate, logSearchHeading;
+    private bool logIrL, logIrR, logGripIR, logBallSeen, logHasBall;
 
     // Числовые параметры ниже читаются через Academy.EnvironmentParameters (пробрасываются из
     // environment_parameters в training_config.yaml для mlagents-learn) в LoadEnvironmentParameters().
@@ -98,7 +111,8 @@ public class RobotBrain : Agent
     private float drTurnSpeedMax = 160f;
     private float drDriveSmoothingMin = 5f;
     private float drDriveSmoothingMax = 30f;
-    private float drMotorAsymmetry = 0.1f;
+    private float drMotorPwmGainMin = 0.9f;
+    private float drMotorPwmGainMax = 1.1f;
     private float drTrackFrictionMin = 0.5f;
     private float drTrackFrictionMax = 1.0f;
     private float drIrThresholdAsymmetry = 0.15f;
@@ -109,12 +123,28 @@ public class RobotBrain : Agent
     private float drUsNoiseAmplitude = 0.05f;
     private float drCamAngleNoiseAmplitude = 0.03f;    // +- к HorizontalAngle (-1..1)
     private float drCamDistanceNoiseAmplitude = 0.07f; // +- к NormalizedDistance (0..1)
+    private float drCamHorizontalFovMin = 35f;  // база horizontalFov = 40
+    private float drCamHorizontalFovMax = 45f;
+    private float drCamVerticalFovMin = 25f;    // база verticalFov = 30
+    private float drCamVerticalFovMax = 35f;
+    private float drCamTiltMin = -3f;  // град, смещение относительно запечённого в префабе наклона 10°
+    private float drCamTiltMax = 3f;
     private float drDropoutAngularSpeedThreshold = 30f; // град/с
     private float drDropoutChance = 0.15f;
     private int drDropoutMinSteps = 5;
     private int drDropoutMaxSteps = 15;
     private int drActionLatencyMinSteps = 8;
     private int drActionLatencyMaxSteps = 13;
+    // Задержка ВХОДЯЩИХ сенсорных данных (УЗ+ИК+камера — на реальном роботе идут по сети с тем же
+    // пингом, что и исходящие команды выше) — в тех же "шагах", что и dr_action_latency_*_steps.
+    // ВАЖНО: несмотря на название, drActionLatency*Steps тоже считает физические тики, а не
+    // decision-шаги — из-за TakeActionsBetweenDecisions=1 (см. DecisionRequester.cs) Academy вызывает
+    // Agent.RequestAction()/OnActionReceived() КАЖДЫЙ физический тик, просто повторяя то же самое
+    // действие между реальными решениями, а не только раз в DecisionPeriod тиков. Так что 1 шаг
+    // здесь = 1 шаг там = один вызов FixedUpdate = Time.fixedDeltaTime (0.02с). Дефолт 0/0 — фича
+    // новая, без явной настройки в training_config.yaml поведение не меняется.
+    private int drObservationLatencyMinSteps = 0;
+    private int drObservationLatencyMaxSteps = 0;
 
     // Оставшееся число шагов симулированной потери мяча из вида YOLO (Burst Dropout).
     private int burstDropoutRemaining;
@@ -123,6 +153,26 @@ public class RobotBrain : Agent
     // OnActionReceived(). Каждый элемент — [gas, steer, servoInput].
     private readonly Queue<float[]> actionBuffer = new Queue<float[]>();
     private int currentActionLatency;
+
+    // Снимок "сырых" (до Domain Randomization шума) показаний сенсоров — УЗ/ИК/камера приходят на
+    // реальном роботе по сети с задержкой (~пинг), поэтому FixedUpdate()/CollectObservations()
+    // читают не sensors.*/yoloCamera.* напрямую, а delayedSensors (см. SampleCurrentSensors(),
+    // ApplyDomainRandomization(), FixedUpdate()). gripper.IsHoldingBall — ground-truth величина
+    // симуляции, не идёт по сети отдельным пакетом, задержке сознательно не подвергается.
+    private struct SensorSnapshot
+    {
+        public float usNormalized;
+        public bool leftIr;
+        public bool rightIr;
+        public bool gripperIr;
+        public bool ballVisible;
+        public float horizontalAngle;
+        public float normalizedDistance;
+    }
+
+    private readonly Queue<SensorSnapshot> observationBuffer = new Queue<SensorSnapshot>();
+    private int currentObservationLatencyTicks;
+    private SensorSnapshot delayedSensors;
 
     // Базовые масса/масштаб мяча, снятые один раз в Initialize() — рандомизация в OnEpisodeBegin
     // масштабирует относительно них, а не относительно результата предыдущего эпизода.
@@ -204,7 +254,7 @@ public class RobotBrain : Agent
             // Имя арены (Arena_R_C от ArenaSpawner) как идентификатор файла — иначе параллельные
             // арены при обучении писали бы CSV-телеметрию в один и тот же файл одновременно.
             string diagInstanceId = arenaGenerator != null ? arenaGenerator.gameObject.name : gameObject.name;
-            diagLogger.Configure(diagLoggingEnabled, diagInstanceId);
+            diagLogger.Configure(diagLoggingEnabled, diagInstanceId, "sim");
         }
 
         robotGroundOffset = ComputeGroundOffset(gameObject);
@@ -349,8 +399,38 @@ public class RobotBrain : Agent
         obstacleContactCount = Mathf.Max(0, obstacleContactCount - 1);
     }
 
+    private SensorSnapshot SampleCurrentSensors()
+    {
+        return new SensorSnapshot
+        {
+            usNormalized = sensors.USNormalized,
+            leftIr = sensors.LeftIRObstacle,
+            rightIr = sensors.RightIRObstacle,
+            gripperIr = sensors.GripperHasBall,
+            ballVisible = yoloCamera != null && yoloCamera.BallVisible,
+            horizontalAngle = yoloCamera != null ? yoloCamera.HorizontalAngle : 0f,
+            normalizedDistance = yoloCamera != null ? yoloCamera.NormalizedDistance : 1f
+        };
+    }
+
     private void FixedUpdate()
     {
+        // Задержка входящих сенсорных данных (Domain Randomization) — см. комментарий у
+        // observationBuffer. Сэмплируем "живые" показания каждый тик и, если задержка включена,
+        // пропускаем их через FIFO — весь код ниже (и CollectObservations()) читает delayedSensors,
+        // а не sensors.*/yoloCamera.* напрямую, чтобы накопители (lastKnownHorizontalAngle и т.д.)
+        // не расходились с (тоже задержанным) наблюдением на одну и ту же величину.
+        SensorSnapshot liveSnapshot = SampleCurrentSensors();
+        if (currentObservationLatencyTicks > 0)
+        {
+            observationBuffer.Enqueue(liveSnapshot);
+            delayedSensors = observationBuffer.Dequeue();
+        }
+        else
+        {
+            delayedSensors = liveSnapshot;
+        }
+
         // Штраф за продолжающееся касание — один раз за физический тик независимо от того,
         // сколько коллайдеров робота сейчас касаются препятствия (см. obstacleContactCount выше).
         // В режиме obstacleCollisionTerminates эпизод уже завершён в момент касания (см.
@@ -365,15 +445,15 @@ public class RobotBrain : Agent
         // Раньше жило в Update() — перенесено сюда, чтобы каденс совпадал с CollectObservations/
         // CalculateRewards (обе вызываются из OnActionReceived на FixedUpdate-шаге ML-Agents
         // Academy), а не отставал от него при ускоренном time_scale во время обучения.
-        if (yoloCamera != null && yoloCamera.BallVisible)
+        if (delayedSensors.ballVisible)
         {
             // Шум YOLO-детекции (Domain Randomization) — сэмплируется здесь, один раз за тик, и
             // используется как в CollectObservations() (obsCamAngle/obsCamDistance), так и в
             // аккумуляторе ниже, чтобы оба места отражали одну и ту же (зашумлённую) детекцию.
             float camAngleNoise = domainRandomizationEnabled ? Random.Range(-drCamAngleNoiseAmplitude, drCamAngleNoiseAmplitude) : 0f;
             float camDistanceNoise = domainRandomizationEnabled ? Random.Range(-drCamDistanceNoiseAmplitude, drCamDistanceNoiseAmplitude) : 0f;
-            noisyCamAngle = Mathf.Clamp(yoloCamera.HorizontalAngle + camAngleNoise, -1f, 1f);
-            noisyCamDistance = Mathf.Clamp01(yoloCamera.NormalizedDistance + camDistanceNoise);
+            noisyCamAngle = Mathf.Clamp(delayedSensors.horizontalAngle + camAngleNoise, -1f, 1f);
+            noisyCamDistance = Mathf.Clamp01(delayedSensors.normalizedDistance + camDistanceNoise);
 
             lastKnownHorizontalAngle = noisyCamAngle;
             timeSinceLastSeen = 0f;
@@ -436,7 +516,8 @@ public class RobotBrain : Agent
         drTurnSpeedMax = envParams.GetWithDefault("dr_turn_speed_max", drTurnSpeedMax);
         drDriveSmoothingMin = envParams.GetWithDefault("dr_drive_smoothing_min", drDriveSmoothingMin);
         drDriveSmoothingMax = envParams.GetWithDefault("dr_drive_smoothing_max", drDriveSmoothingMax);
-        drMotorAsymmetry = envParams.GetWithDefault("dr_motor_asymmetry", drMotorAsymmetry);
+        drMotorPwmGainMin = envParams.GetWithDefault("dr_motor_pwm_gain_min", drMotorPwmGainMin);
+        drMotorPwmGainMax = envParams.GetWithDefault("dr_motor_pwm_gain_max", drMotorPwmGainMax);
         drTrackFrictionMin = envParams.GetWithDefault("dr_track_friction_min", drTrackFrictionMin);
         drTrackFrictionMax = envParams.GetWithDefault("dr_track_friction_max", drTrackFrictionMax);
         drIrThresholdAsymmetry = envParams.GetWithDefault("dr_ir_threshold_asymmetry", drIrThresholdAsymmetry);
@@ -447,12 +528,20 @@ public class RobotBrain : Agent
         drUsNoiseAmplitude = envParams.GetWithDefault("dr_us_noise_amplitude", drUsNoiseAmplitude);
         drCamAngleNoiseAmplitude = envParams.GetWithDefault("dr_cam_angle_noise_amplitude", drCamAngleNoiseAmplitude);
         drCamDistanceNoiseAmplitude = envParams.GetWithDefault("dr_cam_distance_noise_amplitude", drCamDistanceNoiseAmplitude);
+        drCamHorizontalFovMin = envParams.GetWithDefault("dr_cam_horizontal_fov_min", drCamHorizontalFovMin);
+        drCamHorizontalFovMax = envParams.GetWithDefault("dr_cam_horizontal_fov_max", drCamHorizontalFovMax);
+        drCamVerticalFovMin = envParams.GetWithDefault("dr_cam_vertical_fov_min", drCamVerticalFovMin);
+        drCamVerticalFovMax = envParams.GetWithDefault("dr_cam_vertical_fov_max", drCamVerticalFovMax);
+        drCamTiltMin = envParams.GetWithDefault("dr_cam_tilt_min", drCamTiltMin);
+        drCamTiltMax = envParams.GetWithDefault("dr_cam_tilt_max", drCamTiltMax);
         drDropoutAngularSpeedThreshold = envParams.GetWithDefault("dr_dropout_angular_speed_threshold", drDropoutAngularSpeedThreshold);
         drDropoutChance = envParams.GetWithDefault("dr_dropout_chance", drDropoutChance);
         drDropoutMinSteps = Mathf.RoundToInt(envParams.GetWithDefault("dr_dropout_min_steps", drDropoutMinSteps));
         drDropoutMaxSteps = Mathf.RoundToInt(envParams.GetWithDefault("dr_dropout_max_steps", drDropoutMaxSteps));
         drActionLatencyMinSteps = Mathf.RoundToInt(envParams.GetWithDefault("dr_action_latency_min_steps", drActionLatencyMinSteps));
         drActionLatencyMaxSteps = Mathf.RoundToInt(envParams.GetWithDefault("dr_action_latency_max_steps", drActionLatencyMaxSteps));
+        drObservationLatencyMinSteps = Mathf.RoundToInt(envParams.GetWithDefault("dr_observation_latency_min_steps", drObservationLatencyMinSteps));
+        drObservationLatencyMaxSteps = Mathf.RoundToInt(envParams.GetWithDefault("dr_observation_latency_max_steps", drObservationLatencyMaxSteps));
     }
 
     /// <summary>
@@ -599,6 +688,14 @@ public class RobotBrain : Agent
         {
             currentActionLatency = 0;
             actionBuffer.Clear();
+            currentObservationLatencyTicks = 0;
+            observationBuffer.Clear();
+            // Намеренно НЕ сбрасываем здесь LeftPwmGain/RightPwmGain, yoloCamera.HorizontalFov/
+            // VerticalFov/VerticalTiltOffsetDegrees: domainRandomizationEnabled читается один раз в
+            // LoadEnvironmentParameters() (Initialize()) и не меняется в течение жизни агента —
+            // если DR выключен, эти свойства НИКОГДА не отклоняются от инженерных/префабных
+            // значений по умолчанию (gain=1, FOV=40°/30°, смещение наклона=0), заданных в
+            // TrackController/SimulatedYoloCamera, так что явный сброс здесь был бы мёртвым кодом.
             return;
         }
 
@@ -609,16 +706,33 @@ public class RobotBrain : Agent
         trackController.TurnSpeed = Random.Range(drTurnSpeedMin, drTurnSpeedMax);
         trackController.Smoothing = Random.Range(drDriveSmoothingMin, drDriveSmoothingMax);
 
-        // Асимметрия моторов: при одном и том же ШИМ левый и правый борт реального робота крутятся
-        // с чуть разной скоростью (разброс редукторов/трения/износа щёток) — из-за этого робот
-        // уводит в сторону даже на "прямой" команде газа без поворота. Каждый борт сэмплируется
-        // независимо, чтобы политика не привыкала к фиксированному знаку/величине увода.
-        trackController.LeftMotorScale = 1f + Random.Range(-drMotorAsymmetry, drMotorAsymmetry);
-        trackController.RightMotorScale = 1f + Random.Range(-drMotorAsymmetry, drMotorAsymmetry);
+        // Асимметрия моторов: независимый коэффициент усиления ШИМ каждого борта — на реальном
+        // роботе левый и правый мотор-драйвер никогда не откалиброваны идеально одинаково, из-за
+        // этого один и тот же командный ШИМ превращается в чуть разный фактический ШИМ на клеммах
+        // мотора. Сэмплируется один раз за эпизод (не на каждый тик) и применяется в домене ШИМ,
+        // ДО мёртвой зоны/порога старта/ограничения темпа (см. TrackController.LeftPwmGain/
+        // RightPwmGain и комментарий на этапе 3 её FixedUpdate()) — именно поэтому это больше не
+        // постфактум-множитель эффективной скорости. Каждый борт сэмплируется независимо, чтобы
+        // политика не привыкала к фиксированному знаку/величине увода.
+        trackController.LeftPwmGain = Random.Range(drMotorPwmGainMin, drMotorPwmGainMax);
+        trackController.RightPwmGain = Random.Range(drMotorPwmGainMin, drMotorPwmGainMax);
 
         // Трение гусениц о пол — реальное покрытие арены (плитка/линолеум/ковролин) заранее не
         // известно и не измеримо (нет энкодеров хода), поэтому сэмплируем на каждый эпизод.
         trackController.TrackFriction = Random.Range(drTrackFrictionMin, drTrackFrictionMax);
+
+        // Угол обзора и наклон камеры — имитируют разброс объектива/прошивки YOLO и механического
+        // крепления камеры между экземплярами робота. HorizontalFov синхронно обновляет и
+        // horizontalFov (конус видимости DetectBall()), и fieldOfView настоящего Camera-компонента
+        // (см. комментарий у SimulatedYoloCamera.HorizontalFov); VerticalFov трогает только конус
+        // видимости. VerticalTiltOffsetDegrees — смещение ОТНОСИТЕЛЬНО baked-in наклона в 10 град,
+        // а не абсолютный угол (см. SimulatedYoloCamera.Awake()/VerticalTiltOffsetDegrees).
+        if (yoloCamera != null)
+        {
+            yoloCamera.HorizontalFov = Random.Range(drCamHorizontalFovMin, drCamHorizontalFovMax);
+            yoloCamera.VerticalFov = Random.Range(drCamVerticalFovMin, drCamVerticalFovMax);
+            yoloCamera.VerticalTiltOffsetDegrees = Random.Range(drCamTiltMin, drCamTiltMax);
+        }
 
         // Масса и масштаб мяча — относительно базовых значений, снятых один раз в Initialize().
         if (ballRigidbody != null)
@@ -645,6 +759,22 @@ public class RobotBrain : Agent
         {
             actionBuffer.Enqueue(new float[] { 0f, 0f, 0f });
         }
+
+        // Буфер задержки ВХОДЯЩИХ сенсорных данных — шаги здесь считаются точно так же, как в
+        // drActionLatency*Steps (см. комментарий у поля): один шаг = один физический тик, буфер
+        // наполняется в FixedUpdate() каждый тик (см. SampleCurrentSensors()). Заполняем нейтральным
+        // "данных ещё нет" снимком (US=1/"чисто", остальное по умолчанию false/0), а не живым
+        // чтением сенсоров: на этом этапе OnEpisodeBegin() робот/арена ещё не телепортированы на
+        // новую стартовую точку (это происходит позже), так что живое чтение сейчас дало бы
+        // сенсорику со старой позиции прошлого эпизода.
+        currentObservationLatencyTicks = Random.Range(drObservationLatencyMinSteps, drObservationLatencyMaxSteps + 1);
+        observationBuffer.Clear();
+        SensorSnapshot neutralSnapshot = new SensorSnapshot { usNormalized = 1f, normalizedDistance = 1f };
+        for (int i = 0; i < currentObservationLatencyTicks; i++)
+        {
+            observationBuffer.Enqueue(neutralSnapshot);
+        }
+        delayedSensors = neutralSnapshot;
     }
 
     public override void CollectObservations(VectorSensor sensor)
@@ -653,7 +783,7 @@ public class RobotBrain : Agent
         // +-drUsNoiseAmplitude к нормализованной дистанции — реальный HC-SR04 "дрожит" на
         // несколько сантиметров из-за отражения звука от неровных стен.
         float usNoise = domainRandomizationEnabled ? Random.Range(-drUsNoiseAmplitude, drUsNoiseAmplitude) : 0f;
-        float obsUS = Mathf.Clamp01(sensors.USNormalized + usNoise);      // 1. УЗ-дальномер (с шумом)
+        float obsUS = Mathf.Clamp01(delayedSensors.usNormalized + usNoise); // 1. УЗ-дальномер (с шумом)
 
         // 14. СКОРОСТЬ СБЛИЖЕНИЯ С ПРЕПЯТСТВИЕМ (ΔUS). EMA-сглаживание перед дифференцированием —
         // сырая 1-шаговая разница УЗ утроила бы шум от dr_us_noise_amplitude. Знак: положительное
@@ -662,9 +792,9 @@ public class RobotBrain : Agent
         smoothedUsDistance = Mathf.Lerp(smoothedUsDistance, obsUS, UsSmoothingAlpha);
         float obsUsClosingRate = Mathf.Clamp(previousSmoothedUsDistance - smoothedUsDistance, -1f, 1f); // 14. Скорость сближения с препятствием
 
-        float obsLeftIR = sensors.LeftIRObstacle ? 1f : 0f;               // 2. Левый ИК
-        float obsRightIR = sensors.RightIRObstacle ? 1f : 0f;             // 3. Правый ИК
-        float obsGripperIR = sensors.GripperHasBall ? 1f : 0f;            // 4. ИК клешни
+        float obsLeftIR = delayedSensors.leftIr ? 1f : 0f;                // 2. Левый ИК
+        float obsRightIR = delayedSensors.rightIr ? 1f : 0f;              // 3. Правый ИК
+        float obsGripperIR = delayedSensors.gripperIr ? 1f : 0f;          // 4. ИК клешни
 
         // 2. ПАЧЕЧНЫЕ ПОТЕРИ YOLO (Burst Dropout, Domain Randomization). При быстрых поворотах
         // камера смазывает изображение и YOLO теряет мяч на несколько шагов подряд — если счётчик
@@ -682,7 +812,7 @@ public class RobotBrain : Agent
             }
         }
 
-        bool ballVisible = yoloCamera.BallVisible && burstDropoutRemaining == 0;
+        bool ballVisible = delayedSensors.ballVisible && burstDropoutRemaining == 0;
 
         float obsCamAngle = ballVisible ? noisyCamAngle : 0f;       // 5. Угол на мяч по камере (с шумом)
         float obsCamDistance = ballVisible ? noisyCamDistance : 1f; // 6. Расстояние до мяча по камере (с шумом)
@@ -720,6 +850,22 @@ public class RobotBrain : Agent
         sensor.AddObservation(obsTimeSinceLastSeen);
         sensor.AddObservation(obsUsClosingRate);
         sensor.AddObservation(obsSearchHeading);
+
+        logUS = obsUS;
+        logIrL = obsLeftIR >= 0.5f;
+        logIrR = obsRightIR >= 0.5f;
+        logGripIR = obsGripperIR >= 0.5f;
+        logBallAngle = obsCamAngle;
+        logBallDist = obsCamDistance;
+        logLastKnownAngle = obsLastKnownAngle;
+        logBallSeen = obsBallVisible >= 0.5f;
+        logCamYaw = obsServoAngle;
+        logHasBall = obsHasBall >= 0.5f;
+        logLastGas = obsLastGas;
+        logLastSteer = obsLastSteer;
+        logTimeSinceLastSeen = obsTimeSinceLastSeen;
+        logUsClosingRate = obsUsClosingRate;
+        logSearchHeading = obsSearchHeading;
 
         if (debugLogging)
         {
@@ -784,9 +930,13 @@ public class RobotBrain : Agent
         if (diagLogger != null)
         {
             diagLogger.LogStep(
-                StepCount, yoloCamera.BallVisible, yoloCamera.HorizontalAngle, yoloCamera.NormalizedDistance,
-                sensors.USNormalized, sensors.LeftIRObstacle, sensors.RightIRObstacle, sensors.GripperHasBall,
-                servoAngle, gas, steer, gripper.IsHoldingBall, grabHoldTicks,
+                StepCount,
+                logUS, logIrL, logIrR, logGripIR,
+                logBallAngle, logBallDist, logLastKnownAngle, logBallSeen,
+                logCamYaw, logHasBall,
+                logLastGas, logLastSteer, logTimeSinceLastSeen, logUsClosingRate, logSearchHeading,
+                gas, steer, servoInput, gripCommand,
+                GetDistanceToBall(), grabHoldTicks,
                 transform.position.x - episodeStartPosition.x, transform.position.z - episodeStartPosition.z,
                 transform.eulerAngles.y / 360f, rb.linearVelocity.magnitude);
         }
@@ -891,7 +1041,13 @@ public class RobotBrain : Agent
         AddReward(servoRatePenalty);
         episodeServoRatePenaltySum += servoRatePenalty;
 
-        // 6. Бонус за центрирование на мяче в кадре
+        // 6. Бонус за центрирование на мяче в кадре. Намеренно ground-truth (yoloCamera.BallVisible/
+        // HorizontalAngle напрямую, а не logBallSeen/logBallAngle из (задержанного/dropout-нутого)
+        // наблюдения): Domain Randomization имитирует задержку/шум только на входе в сеть и на
+        // выходе из неё (actuator latency), а reward оценивает реальный результат в истинном
+        // состоянии мира. Если бы reward тоже "отставал" вслед за восприятием, у политики пропал бы
+        // стимул учиться действовать с упреждением из-за собственной задержки восприятия — а это и
+        // есть весь смысл этой DR-фичи.
         float facingReward = 0f;
         if (yoloCamera.BallVisible)
         {
@@ -907,6 +1063,8 @@ public class RobotBrain : Agent
         // вклад УЗ-показания косинусом текущего угла сервопривода: чем сильнее камера отвёрнута
         // от курса, тем меньше её "стена" относится к тому, что реально впереди по ходу робота.
         // ИК-датчики жёстко закреплены на корпусе и такой поправки не требуют.
+        // Ground-truth (sensors.* напрямую, а не delayedSensors/log*) по той же причине, что и
+        // facingReward выше — см. комментарий там.
         float usForwardAlignment = Mathf.Max(0f, Mathf.Cos(servoAngle * Mathf.Deg2Rad));
         float wallPressure = (sensors.LeftIRObstacle ? 1f : 0f) + (sensors.RightIRObstacle ? 1f : 0f) + (1f - sensors.USNormalized) * usForwardAlignment;
         float wallPenalty = -wallPressure * wallProximityPenaltyWeight;

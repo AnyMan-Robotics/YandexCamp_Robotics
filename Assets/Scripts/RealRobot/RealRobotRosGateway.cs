@@ -1,6 +1,3 @@
-using System;
-using System.Globalization;
-using System.IO;
 using RosMessageTypes.Geometry;
 using RosMessageTypes.Std;
 using Unity.Robotics.ROSTCPConnector;
@@ -57,8 +54,6 @@ namespace YandexCamp.Robotics.RealRobot
         [Min(0.05f)] [SerializeField] private float telemetryFreshnessSeconds = 0.35f;
         [SerializeField] private bool logSensorsToConsole = true;
         [Min(0.2f)] [SerializeField] private float consoleLogIntervalSeconds = 0.5f;
-        [SerializeField] private bool writeSensorCsv = true;
-        [SerializeField] private string csvFileName = "real_robot_telemetry.csv";
 
         public RealSensorSnapshot LatestSensors { get; private set; }
         public RealRobotCommand DesiredCommand { get; private set; } = RealRobotCommand.Stop;
@@ -74,18 +69,15 @@ namespace YandexCamp.Robotics.RealRobot
         public float LastPublishedAngularRadiansPerSecond { get; private set; }
         public float LastLeftMotorPwm { get; private set; }
         public float LastRightMotorPwm { get; private set; }
-        public string SensorLogPath { get; private set; }
 
         private ROSConnection ros;
         private float nextDrivePublishTime;
         private float nextCameraPublishTime;
         private float nextConsoleLogTime;
-        private StreamWriter csvWriter;
 
         private void Start()
         {
             InitializeRos();
-            OpenCsv();
         }
 
         private void Update()
@@ -285,52 +277,6 @@ namespace YandexCamp.Robotics.RealRobot
                     this);
                 nextConsoleLogTime = Time.unscaledTime + consoleLogIntervalSeconds;
             }
-
-            if (csvWriter == null)
-            {
-                return;
-            }
-
-            csvWriter.WriteLine(string.Format(
-                CultureInfo.InvariantCulture,
-                "{0:F6},{1:F4},{2:F4},{3},{4},{5},{6:F4},{7:F4},{8:F2},{9:F2}",
-                value.receivedAtSeconds,
-                value.ultrasonicMeters,
-                value.ultrasonicNormalized,
-                value.leftIrObstacle ? 1 : 0,
-                value.rightIrObstacle ? 1 : 0,
-                value.gripperIrActive ? 1 : 0,
-                LastPublishedLinearMetersPerSecond,
-                LastPublishedAngularRadiansPerSecond,
-                LastLeftMotorPwm,
-                LastRightMotorPwm));
-        }
-
-        private void OpenCsv()
-        {
-            if (!writeSensorCsv)
-            {
-                return;
-            }
-
-            try
-            {
-                SensorLogPath = Path.Combine(Application.persistentDataPath, csvFileName);
-                bool needsHeader = !File.Exists(SensorLogPath) || new FileInfo(SensorLogPath).Length == 0;
-                csvWriter = new StreamWriter(SensorLogPath, append: true) { AutoFlush = true };
-                if (needsHeader)
-                {
-                    csvWriter.WriteLine(
-                        "unity_time_s,ultrasonic_m,ultrasonic_norm,left_ir,right_ir," +
-                        "gripper_ir,cmd_linear_m_s,cmd_angular_rad_s,left_pwm,right_pwm");
-                }
-                Debug.Log($"[RealRobot] Sensor CSV: {SensorLogPath}", this);
-            }
-            catch (Exception exception)
-            {
-                Debug.LogWarning($"[RealRobot] Cannot open sensor CSV: {exception.Message}", this);
-                csvWriter = null;
-            }
         }
 
         private float ApplyDeadZone(float value) =>
@@ -364,12 +310,6 @@ namespace YandexCamp.Robotics.RealRobot
             {
                 StopNow();
             }
-        }
-
-        private void OnDestroy()
-        {
-            csvWriter?.Dispose();
-            csvWriter = null;
         }
 
         private void OnValidate()

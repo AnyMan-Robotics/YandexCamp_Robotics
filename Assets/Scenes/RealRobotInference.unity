@@ -402,6 +402,7 @@ GameObject:
   - component: {fileID: 1772948718}
   - component: {fileID: 1772948727}
   - component: {fileID: 1772948728}
+  - component: {fileID: 1772948729}
   m_Layer: 0
   m_Name: RealRobotRuntime
   m_TagString: Untagged
@@ -480,8 +481,6 @@ MonoBehaviour:
   invertHorizontalAngle: 0
   logPackets: 0
   logIntervalSeconds: 0.5
-  writePacketCsv: 1
-  csvFileName: real_robot_yolo.csv
 --- !u!114 &1772948722
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -534,8 +533,6 @@ MonoBehaviour:
   telemetryFreshnessSeconds: 0.35
   logSensorsToConsole: 1
   consoleLogIntervalSeconds: 0.5
-  writeSensorCsv: 1
-  csvFileName: real_robot_telemetry.csv
 --- !u!114 &1772948724
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -559,6 +556,7 @@ MonoBehaviour:
   estimatedMaxTurnDegreesPerSecond: 90
   logObservationVector: 0
   observationLogIntervalSeconds: 0.5
+  enableTelemetryLogging: 0
 --- !u!114 &1772948725
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -641,6 +639,23 @@ MonoBehaviour:
   estimatedMaxTurnDegreesPerSecond: 90
   logObservationVector: 0
   observationLogIntervalSeconds: 0.5
+  enableTelemetryLogging: 0
+--- !u!114 &1772948729
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1772948717}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 207e7a5af24e9dfab9e53b59fb303eb8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DiagnosticLogger
+  enableLogging: 0
+  logEveryN: 1
+  maxRows: 2000
+  source: sim
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

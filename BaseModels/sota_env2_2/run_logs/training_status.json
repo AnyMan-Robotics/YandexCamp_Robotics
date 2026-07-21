@@ -1,0 +1,323 @@
+{
+    "arena_rows": {
+        "lesson_num": 0
+    },
+    "arena_columns": {
+        "lesson_num": 0
+    },
+    "arena_spacing_x": {
+        "lesson_num": 0
+    },
+    "arena_spacing_z": {
+        "lesson_num": 0
+    },
+    "sensor_us_max_distance": {
+        "lesson_num": 0
+    },
+    "sensor_us_ray_count": {
+        "lesson_num": 0
+    },
+    "sensor_us_cone_angle": {
+        "lesson_num": 0
+    },
+    "sensor_ir_obstacle_distance": {
+        "lesson_num": 0
+    },
+    "sensor_ir_gripper_distance": {
+        "lesson_num": 0
+    },
+    "servo_rotation_speed": {
+        "lesson_num": 0
+    },
+    "servo_max_angle": {
+        "lesson_num": 0
+    },
+    "diag_logging_enabled": {
+        "lesson_num": 0
+    },
+    "reward_near_threshold": {
+        "lesson_num": 0
+    },
+    "reward_distance_near_weight": {
+        "lesson_num": 0
+    },
+    "reward_distance_far_weight": {
+        "lesson_num": 0
+    },
+    "reward_step_penalty": {
+        "lesson_num": 0
+    },
+    "reward_action_rate_penalty_weight": {
+        "lesson_num": 0
+    },
+    "reward_servo_rate_penalty_weight": {
+        "lesson_num": 0
+    },
+    "reward_facing_weight": {
+        "lesson_num": 0
+    },
+    "reward_wall_proximity_penalty_weight": {
+        "lesson_num": 0
+    },
+    "reward_reverse_penalty_weight": {
+        "lesson_num": 0
+    },
+    "reward_obstacle_collision_enter_penalty": {
+        "lesson_num": 0
+    },
+    "reward_obstacle_collision_stay_penalty": {
+        "lesson_num": 0
+    },
+    "reward_obstacle_collision_terminate": {
+        "lesson_num": 0
+    },
+    "reward_obstacle_terminal_penalty": {
+        "lesson_num": 0
+    },
+    "reward_near_ball_speed_penalty_weight": {
+        "lesson_num": 0
+    },
+    "reward_ball_disturbance_speed_threshold": {
+        "lesson_num": 0
+    },
+    "reward_ball_disturbance_penalty_weight": {
+        "lesson_num": 0
+    },
+    "reward_grab_success": {
+        "lesson_num": 0
+    },
+    "reward_grab_hold_tick": {
+        "lesson_num": 0
+    },
+    "grab_hold_required_ticks": {
+        "lesson_num": 0
+    },
+    "reward_fall_penalty": {
+        "lesson_num": 0
+    },
+    "reward_ball_lost_penalty": {
+        "lesson_num": 0
+    },
+    "episode_arena_fall_height": {
+        "lesson_num": 0
+    },
+    "episode_max_arena_distance": {
+        "lesson_num": 0
+    },
+    "episode_time_limit": {
+        "lesson_num": 0
+    },
+    "episode_timeout_penalty": {
+        "lesson_num": 0
+    },
+    "arena_size_x": {
+        "lesson_num": 0
+    },
+    "arena_size_z": {
+        "lesson_num": 0
+    },
+    "arena_floor_thickness": {
+        "lesson_num": 0
+    },
+    "arena_edge_margin": {
+        "lesson_num": 0
+    },
+    "arena_spawn_clearance": {
+        "lesson_num": 0
+    },
+    "arena_wall_height": {
+        "lesson_num": 0
+    },
+    "arena_wall_thickness": {
+        "lesson_num": 0
+    },
+    "arena_zone_buffer_width": {
+        "lesson_num": 0
+    },
+    "arena_divider_jitter": {
+        "lesson_num": 0
+    },
+    "arena_min_robot_ball_distance": {
+        "lesson_num": 0
+    },
+    "arena_max_spawn_attempts": {
+        "lesson_num": 0
+    },
+    "arena_min_obstacles": {
+        "lesson_num": 0
+    },
+    "arena_max_obstacles": {
+        "lesson_num": 0
+    },
+    "arena_obstacle_min_size_x": {
+        "lesson_num": 0
+    },
+    "arena_obstacle_min_size_y": {
+        "lesson_num": 0
+    },
+    "arena_obstacle_min_size_z": {
+        "lesson_num": 0
+    },
+    "arena_obstacle_max_size_x": {
+        "lesson_num": 0
+    },
+    "arena_obstacle_max_size_y": {
+        "lesson_num": 0
+    },
+    "arena_obstacle_max_size_z": {
+        "lesson_num": 0
+    },
+    "arena_obstacle_keep_clear_radius": {
+        "lesson_num": 0
+    },
+    "arena_obstacle_min_separation": {
+        "lesson_num": 0
+    },
+    "arena_obstacle_max_placement_attempts": {
+        "lesson_num": 0
+    },
+    "dr_enabled": {
+        "lesson_num": 0
+    },
+    "dr_robot_mass_min": {
+        "lesson_num": 0
+    },
+    "dr_robot_mass_max": {
+        "lesson_num": 0
+    },
+    "dr_move_speed_min": {
+        "lesson_num": 0
+    },
+    "dr_move_speed_max": {
+        "lesson_num": 0
+    },
+    "dr_turn_speed_min": {
+        "lesson_num": 0
+    },
+    "dr_turn_speed_max": {
+        "lesson_num": 0
+    },
+    "dr_drive_smoothing_min": {
+        "lesson_num": 0
+    },
+    "dr_drive_smoothing_max": {
+        "lesson_num": 0
+    },
+    "dr_motor_asymmetry": {
+        "lesson_num": 0
+    },
+    "dr_track_friction_min": {
+        "lesson_num": 0
+    },
+    "dr_track_friction_max": {
+        "lesson_num": 0
+    },
+    "dr_ir_threshold_asymmetry": {
+        "lesson_num": 0
+    },
+    "dr_ball_mass_scale_min": {
+        "lesson_num": 0
+    },
+    "dr_ball_mass_scale_max": {
+        "lesson_num": 0
+    },
+    "dr_ball_scale_min": {
+        "lesson_num": 0
+    },
+    "dr_ball_scale_max": {
+        "lesson_num": 0
+    },
+    "dr_us_noise_amplitude": {
+        "lesson_num": 0
+    },
+    "dr_cam_angle_noise_amplitude": {
+        "lesson_num": 0
+    },
+    "dr_cam_distance_noise_amplitude": {
+        "lesson_num": 0
+    },
+    "dr_dropout_angular_speed_threshold": {
+        "lesson_num": 0
+    },
+    "dr_dropout_chance": {
+        "lesson_num": 0
+    },
+    "dr_dropout_min_steps": {
+        "lesson_num": 0
+    },
+    "dr_dropout_max_steps": {
+        "lesson_num": 0
+    },
+    "dr_action_latency_min_steps": {
+        "lesson_num": 0
+    },
+    "dr_action_latency_max_steps": {
+        "lesson_num": 0
+    },
+    "GFSX_Brain": {
+        "checkpoints": [
+            {
+                "steps": 51499996,
+                "file_path": "results/sota_env2_2/GFSX_Brain/GFSX_Brain-51499996.onnx",
+                "reward": 25.636060296035396,
+                "creation_time": 1784479268.5839841,
+                "auxillary_file_paths": [
+                    "results/sota_env2_2/GFSX_Brain/GFSX_Brain-51499996.pt"
+                ]
+            },
+            {
+                "steps": 51999957,
+                "file_path": "results/sota_env2_2/GFSX_Brain/GFSX_Brain-51999957.onnx",
+                "reward": 33.241677602132164,
+                "creation_time": 1784479378.6749113,
+                "auxillary_file_paths": [
+                    "results/sota_env2_2/GFSX_Brain/GFSX_Brain-51999957.pt"
+                ]
+            },
+            {
+                "steps": 52499556,
+                "file_path": "results/sota_env2_2/GFSX_Brain/GFSX_Brain-52499556.onnx",
+                "reward": 10.108259990297515,
+                "creation_time": 1784479492.4957378,
+                "auxillary_file_paths": [
+                    "results/sota_env2_2/GFSX_Brain/GFSX_Brain-52499556.pt"
+                ]
+            },
+            {
+                "steps": 52999940,
+                "file_path": "results/sota_env2_2/GFSX_Brain/GFSX_Brain-52999940.onnx",
+                "reward": 41.47331396738688,
+                "creation_time": 1784479607.113866,
+                "auxillary_file_paths": [
+                    "results/sota_env2_2/GFSX_Brain/GFSX_Brain-52999940.pt"
+                ]
+            },
+            {
+                "steps": 53244085,
+                "file_path": "results/sota_env2_2/GFSX_Brain/GFSX_Brain-53244085.onnx",
+                "reward": 39.64561913230202,
+                "creation_time": 1784479664.335139,
+                "auxillary_file_paths": [
+                    "results/sota_env2_2/GFSX_Brain/GFSX_Brain-53244085.pt"
+                ]
+            }
+        ],
+        "final_checkpoint": {
+            "steps": 53244085,
+            "file_path": "results/sota_env2_2/GFSX_Brain.onnx",
+            "reward": 39.64561913230202,
+            "creation_time": 1784479664.335139,
+            "auxillary_file_paths": [
+                "results/sota_env2_2/GFSX_Brain/GFSX_Brain-53244085.pt"
+            ]
+        }
+    },
+    "metadata": {
+        "stats_format_version": "0.3.0",
+        "mlagents_version": "1.1.0",
+        "torch_version": "2.2.1+cu121"
+    },
+    "debug_logging_enabled": {
+        "lesson_num": 0
+    }
+}

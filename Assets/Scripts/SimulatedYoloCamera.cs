@@ -17,9 +17,58 @@ public class SimulatedYoloCamera : MonoBehaviour
     private Rigidbody ownRigidbody;
     private ArenaGenerator arenaGenerator;
 
+    // Базовый (заданный в префабе) локальный поворот камеры, снятый один раз в Awake() — Domain
+    // Randomization (VerticalTiltOffsetDegrees) применяет смещение относительно него, а не заменяет
+    // его целиком (аналогично тому, как RobotBrain.RotateCameraServo() поворачивает сервопривод
+    // относительно cameraServoBaseRotation).
+    private Quaternion cameraBaseLocalRotation;
+    private float verticalTiltOffsetDegrees = 0f;
+
     public bool BallVisible { get; private set; }
     public float HorizontalAngle { get; private set; }          // -1 (слева) .. 0 (центр) .. +1 (справа)
     public float NormalizedDistance { get; private set; } = 1f; // 0 (вплотную) .. 1 (далеко / не видно)
+
+    // Публичные свойства для Domain Randomization (RobotBrain.ApplyDomainRandomization()) —
+    // рандомизируют угол обзора камеры раз в эпизод, имитируя разброс реального объектива/прошивки
+    // YOLO между экземплярами робота. horizontalFov — конус видимости для ручной проверки
+    // BallVisible (см. DetectBall()); её сеттер синхронно обновляет и fieldOfView настоящего
+    // (рендер выключен) Camera-компонента этого же GameObject, т.к. её FOVAxisMode — Horizontal, и
+    // именно из её WorldToViewportPoint()/viewport.x считается HorizontalAngle (см. DetectBall()):
+    // если бы конус видимости расширился/сузился без синхронного изменения проекции реальной
+    // камеры, HorizontalAngle мог бы упираться в границу (-1/+1) раньше или позже, чем мяч реально
+    // покидает (теперь рандомизированный) конус видимости. verticalFov трогает только конус
+    // видимости — viewport.y нигде не используется (NormalizedDistance считается по сырой
+    // дистанции, а не по проекции), поэтому синхронизировать вертикальный FOV настоящей камеры
+    // не нужно.
+    public float HorizontalFov
+    {
+        get => horizontalFov;
+        set
+        {
+            horizontalFov = value;
+            if (cam != null)
+            {
+                cam.fieldOfView = value;
+            }
+        }
+    }
+
+    public float VerticalFov { get => verticalFov; set => verticalFov = value; }
+
+    // Вертикальный наклон камеры относительно сервопривода (Domain Randomization) — имитирует
+    // разброс механического крепления камеры между экземплярами робота (плата/держатель
+    // прикручены не идеально одинаково). Значение — СМЕЩЕНИЕ в градусах относительно baked-in
+    // наклона в 10 град (cameraBaseLocalRotation), а не абсолютный угол; 0 = нет смещения (базовый
+    // наклон из префаба).
+    public float VerticalTiltOffsetDegrees
+    {
+        get => verticalTiltOffsetDegrees;
+        set
+        {
+            verticalTiltOffsetDegrees = value;
+            transform.localRotation = cameraBaseLocalRotation * Quaternion.Euler(value, 0f, 0f);
+        }
+    }
 
     private void Awake()
     {
@@ -28,6 +77,10 @@ public class SimulatedYoloCamera : MonoBehaviour
         // (корпус, бампер, клешня) не должны считаться "стеной" между камерой и мячом.
         ownRigidbody = GetComponentInParent<Rigidbody>();
         arenaGenerator = GetComponentInParent<ArenaGenerator>();
+
+        // Запоминаем исходный наклон камеры, заданный вручную в префабе (10 град по локальному X,
+        // см. Arena.prefab) — VerticalTiltOffsetDegrees выше применяет смещение ОТНОСИТЕЛЬНО него.
+        cameraBaseLocalRotation = transform.localRotation;
     }
 
     private void FixedUpdate()

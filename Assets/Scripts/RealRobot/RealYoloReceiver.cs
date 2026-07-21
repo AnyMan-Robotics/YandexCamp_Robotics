@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Concurrent;
-using System.Globalization;
-using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -33,8 +31,6 @@ namespace YandexCamp.Robotics.RealRobot
         [SerializeField] private bool invertHorizontalAngle;
         [SerializeField] private bool logPackets;
         [Min(0.2f)] [SerializeField] private float logIntervalSeconds = 0.5f;
-        [SerializeField] private bool writePacketCsv = true;
-        [SerializeField] private string csvFileName = "real_robot_yolo.csv";
 
         public bool BallVisible => packetSaysVisible && IsFresh;
         public bool IsFresh => hasPacket &&
@@ -44,7 +40,6 @@ namespace YandexCamp.Robotics.RealRobot
         public float NormalizedDistance { get; private set; } = 1f;
         public float Confidence { get; private set; }
         public double LastPacketTime => lastPacketTime;
-        public string PacketLogPath { get; private set; }
 
         private readonly ConcurrentQueue<YoloPacket> queue = new ConcurrentQueue<YoloPacket>();
         private Thread listenerThread;
@@ -54,11 +49,9 @@ namespace YandexCamp.Robotics.RealRobot
         private bool packetSaysVisible;
         private double lastPacketTime;
         private float nextLogTime;
-        private StreamWriter csvWriter;
 
         private void OnEnable()
         {
-            OpenCsv();
             running = true;
             listenerThread = new Thread(ListenLoop)
             {
@@ -117,8 +110,6 @@ namespace YandexCamp.Robotics.RealRobot
                     this);
                 nextLogTime = Time.unscaledTime + logIntervalSeconds;
             }
-
-            WritePacketCsv(newest);
         }
 
         private void ListenLoop()
@@ -178,60 +169,6 @@ namespace YandexCamp.Robotics.RealRobot
                 listenerThread.Join(300);
             }
             listenerThread = null;
-            csvWriter?.Dispose();
-            csvWriter = null;
-        }
-
-        private void OpenCsv()
-        {
-            if (!writePacketCsv)
-            {
-                return;
-            }
-
-            try
-            {
-                PacketLogPath = Path.Combine(Application.persistentDataPath, csvFileName);
-                bool needsHeader = !File.Exists(PacketLogPath) ||
-                                   new FileInfo(PacketLogPath).Length == 0;
-                csvWriter = new StreamWriter(PacketLogPath, append: true)
-                {
-                    AutoFlush = true
-                };
-                if (needsHeader)
-                {
-                    csvWriter.WriteLine(
-                        "unity_time_s,sees,raw_angle,processed_angle,raw_distance," +
-                        "processed_distance,confidence,bbox_w,bbox_h");
-                }
-                Debug.Log($"[RealRobot] YOLO CSV: {PacketLogPath}", this);
-            }
-            catch (Exception exception)
-            {
-                Debug.LogWarning($"[RealRobot] Cannot open YOLO CSV: {exception.Message}", this);
-                csvWriter = null;
-            }
-        }
-
-        private void WritePacketCsv(YoloPacket packet)
-        {
-            if (csvWriter == null || packet == null)
-            {
-                return;
-            }
-
-            csvWriter.WriteLine(string.Format(
-                CultureInfo.InvariantCulture,
-                "{0:F6},{1},{2:F5},{3:F5},{4:F5},{5:F5},{6:F5},{7:F5},{8:F5}",
-                lastPacketTime,
-                packet.sees >= 0.5f ? 1 : 0,
-                packet.angle,
-                HorizontalAngle,
-                packet.distance,
-                NormalizedDistance,
-                packet.conf,
-                packet.w,
-                packet.h));
         }
 
         private void OnValidate()

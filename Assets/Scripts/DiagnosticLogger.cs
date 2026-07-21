@@ -4,18 +4,22 @@ using System.Text;
 using UnityEngine;
 
 /// <summary>
-/// Пишет построчную CSV-телеметрию заезда для офлайн-анализа sim-to-real расхождений
-/// (см. Четвёртый день 16.07/P6_DR_Tuning_Guide.md). Включается/настраивается через
-/// Configure() из RobotBrain.Initialize() — не своим Inspector-полем напрямую, т.к. при
-/// обучении поднимается несколько параллельных копий арены (ArenaSpawner) и каждой нужны
-/// собственные enableLogging/имя файла, приходящие из environment_parameters и имени
-/// конкретной арены.
+/// Единый CSV-логгер полного вектора наблюдений + действий агента — один и тот же формат
+/// что в симуляции (RobotBrain), что на реальном роботе (RealRobotBrain), чтобы sim- и
+/// real-логи можно было сравнивать построчно при анализе sim-to-real расхождений (см.
+/// Четвёртый день 16.07/P6_DR_Tuning_Guide.md), а не сопоставлять несколько файлов с разными
+/// колонками и частотой записи. Включается/настраивается через Configure() из
+/// Agent.Initialize() — не своим Inspector-полем напрямую, т.к. при обучении поднимается
+/// несколько параллельных копий арены (ArenaSpawner) и каждой нужны собственные
+/// enableLogging/имя файла, приходящие из environment_parameters и имени конкретной арены.
 /// </summary>
 public class DiagnosticLogger : MonoBehaviour
 {
     [SerializeField] private bool enableLogging = false;
     [SerializeField] private int logEveryN = 1;
     [SerializeField] private int maxRows = 2000;
+    [Tooltip("Записывается в колонку source ( \"sim\" или \"real\" ), чтобы sim- и real-логи можно было слить в один анализ.")]
+    [SerializeField] private string source = "sim";
 
     private string instanceId = "";
     private StreamWriter writer;
@@ -23,15 +27,34 @@ public class DiagnosticLogger : MonoBehaviour
     private int stepsSeen;
     private float startTime;
 
+    // Порядок колонок 4..18 соответствует пронумерованным наблюдениям 1..15 в
+    // RobotBrain.CollectObservations() / RealRobotBrain.CollectObservations() — так лог можно
+    // построчно сверять с тем, что реально видела политика. ballDistCam — это obsCamDistance
+    // (нормализованная 0..1 оценка по высоте bounding box, с шумом/DR в sim), НЕ метры; реальное
+    // расстояние может отличаться. ballDistAbs/holdTicks/displacement*/heading/speed — ground-truth
+    // поля, доступные только в симуляции; на реальном роботе LogStep получает null и они остаются
+    // пустыми ячейками CSV.
+    private const string Header =
+        "source,time,step," +
+        "us,irL,irR,gripIR,ballAngle,ballDistCam,lastKnownAngle,ballSeen,camYaw,hasBall," +
+        "lastGas,lastSteer,timeSinceLastSeen,usClosingRate,searchHeading," +
+        "gas,steering,servoInput,gripCommand," +
+        "ballDistAbs,holdTicks,displacementX,displacementZ,heading,speed";
+
     /// <summary>
-    /// Вызывается RobotBrain.Initialize() до фазы Start() всех объектов — переопределяет
-    /// enableLogging значением из environment_parameters и задаёт instanceId (имя арены/робота)
-    /// для уникального имени файла, чтобы параллельные арены не писали в один и тот же файл.
+    /// Вызывается Agent.Initialize() (RobotBrain или RealRobotBrain) до фазы Start() всех
+    /// объектов — переопределяет enableLogging и задаёт instanceId (имя арены/робота) для
+    /// уникального имени файла, чтобы параллельные арены не писали в один и тот же файл, и
+    /// source ("sim"/"real") для колонки, по которой строки потом фильтруются/сравниваются.
     /// </summary>
-    public void Configure(bool enabled, string instanceId)
+    public void Configure(bool enabled, string instanceId = "", string source = null)
     {
         enableLogging = enabled;
         this.instanceId = instanceId ?? "";
+        if (source != null)
+        {
+            this.source = source;
+        }
     }
 
     private void Start()
@@ -47,10 +70,10 @@ public class DiagnosticLogger : MonoBehaviour
         string path = Path.Combine(Application.dataPath, "..", fileName);
 
         writer = new StreamWriter(path, false, Encoding.UTF8);
-        writer.WriteLine("time,step,ballSeen,ballAngle,ballDist,uz,irL,irR,gripIR,camYaw,gas,steering,hasBall,holdTicks,displacementX,displacementZ,heading,speed");
+        writer.WriteLine(Header);
 
         startTime = Time.time;
-        Debug.Log($"[DiagnosticLogger] Запись лога запущена в: {path}");
+        Debug.Log($"[DiagnosticLogger] ({source}) Запись лога запущена в: {path}");
     }
 
     private void OnDestroy()
@@ -58,11 +81,22 @@ public class DiagnosticLogger : MonoBehaviour
         writer?.Close();
     }
 
+    /// <summary>
+    /// Полный шаг телеметрии: 15 значений вектора наблюдений в порядке CollectObservations() +
+    /// 4 применённых действия (gas/steering/servoInput/gripCommand) + опциональные ground-truth
+    /// поля, известные только в симуляции. ballDistCam — то, что видит камера/YOLO (нормализовано,
+    /// с шумом), ballDistAbs — реальное евклидово расстояние до мяча (метры/юниты Unity), доступно
+    /// только в sim — их специально не путать при анализе sim-to-real расхождения.
+    /// </summary>
     public void LogStep(
-        int step, bool ballSeen, float ballAngle, float ballDist,
-        float uz, bool irL, bool irR, bool gripIR, float camYaw,
-        float gas, float steering, bool hasBall, int holdTicks,
-        float displacementX, float displacementZ, float heading, float speed)
+        int step,
+        float us, bool irL, bool irR, bool gripIR,
+        float ballAngle, float ballDistCam, float lastKnownAngle, bool ballSeen,
+        float camYaw, bool hasBall,
+        float lastGas, float lastSteer, float timeSinceLastSeen, float usClosingRate, float searchHeading,
+        float gas, float steering, float servoInput, int gripCommand,
+        float? ballDistAbs = null, int? holdTicks = null, float? displacementX = null,
+        float? displacementZ = null, float? heading = null, float? speed = null)
     {
         if (!enableLogging || writer == null || rowsWritten >= maxRows)
         {
@@ -77,12 +111,35 @@ public class DiagnosticLogger : MonoBehaviour
 
         float elapsed = Time.time - startTime;
 
-        string line = string.Format(CultureInfo.InvariantCulture,
-            "{0:F3},{1},{2},{3:F4},{4:F4},{5:F4},{6},{7},{8},{9:F4},{10:F4},{11:F4},{12},{13},{14:F4},{15:F4},{16:F4},{17:F4}",
-            elapsed, step, ballSeen ? 1 : 0, ballAngle, ballDist, uz,
-            irL ? 1 : 0, irR ? 1 : 0, gripIR ? 1 : 0, camYaw,
-            gas, steering, hasBall ? 1 : 0, holdTicks,
-            displacementX, displacementZ, heading, speed);
+        string line = string.Join(",",
+            source,
+            elapsed.ToString("F3", CultureInfo.InvariantCulture),
+            step.ToString(CultureInfo.InvariantCulture),
+            us.ToString("F4", CultureInfo.InvariantCulture),
+            irL ? "1" : "0",
+            irR ? "1" : "0",
+            gripIR ? "1" : "0",
+            ballAngle.ToString("F4", CultureInfo.InvariantCulture),
+            ballDistCam.ToString("F4", CultureInfo.InvariantCulture),
+            lastKnownAngle.ToString("F4", CultureInfo.InvariantCulture),
+            ballSeen ? "1" : "0",
+            camYaw.ToString("F4", CultureInfo.InvariantCulture),
+            hasBall ? "1" : "0",
+            lastGas.ToString("F4", CultureInfo.InvariantCulture),
+            lastSteer.ToString("F4", CultureInfo.InvariantCulture),
+            timeSinceLastSeen.ToString("F4", CultureInfo.InvariantCulture),
+            usClosingRate.ToString("F4", CultureInfo.InvariantCulture),
+            searchHeading.ToString("F4", CultureInfo.InvariantCulture),
+            gas.ToString("F4", CultureInfo.InvariantCulture),
+            steering.ToString("F4", CultureInfo.InvariantCulture),
+            servoInput.ToString("F4", CultureInfo.InvariantCulture),
+            gripCommand.ToString(CultureInfo.InvariantCulture),
+            ballDistAbs?.ToString("F4", CultureInfo.InvariantCulture) ?? "",
+            holdTicks?.ToString(CultureInfo.InvariantCulture) ?? "",
+            displacementX?.ToString("F4", CultureInfo.InvariantCulture) ?? "",
+            displacementZ?.ToString("F4", CultureInfo.InvariantCulture) ?? "",
+            heading?.ToString("F4", CultureInfo.InvariantCulture) ?? "",
+            speed?.ToString("F4", CultureInfo.InvariantCulture) ?? "");
 
         writer.WriteLine(line);
         writer.Flush();

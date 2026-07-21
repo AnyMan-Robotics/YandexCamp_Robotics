@@ -40,6 +40,21 @@ namespace YandexCamp.Robotics.RealRobot
         [SerializeField] private bool logObservationVector;
         [Min(0.2f)] [SerializeField] private float observationLogIntervalSeconds = 0.5f;
 
+        [Header("Telemetry")]
+        [Tooltip("Пишет тот же CSV-формат, что DiagnosticLogger в симуляции (RobotBrain), с колонкой source=\"real\" — " +
+                 "чтобы sim- и real-заезды можно было сравнивать построчно для анализа sim-to-real расхождения.")]
+        [SerializeField] private bool enableTelemetryLogging = false;
+
+        // Снимок вектора наблюдений этого шага — заполняется в конце CollectObservations() и
+        // читается в OnActionReceived() при вызове diagLogger.LogStep(), т.к. previousGas/
+        // previousSteer к этому моменту уже перезаписаны текущим действием (см. аналогичный
+        // комментарий в RobotBrain.cs).
+        private float logUS, logCamAngle, logCamDistance, logLastKnownAngle, logServoAngle;
+        private float logLastGas, logLastSteer, logTimeSinceLastSeen, logUsClosingRate, logSearchHeading;
+        private bool logLeftIr, logRightIr, logGripperIr, logBallVisible, logHasBall;
+
+        private DiagnosticLogger diagLogger;
+
         private float previousGas;
         private float previousSteer;
         private float lastKnownHorizontalAngle;
@@ -56,6 +71,12 @@ namespace YandexCamp.Robotics.RealRobot
             gateway ??= GetComponent<RealRobotRosGateway>();
             sensors ??= GetComponent<RealSensors>();
             yoloCamera ??= GetComponent<RealYoloReceiver>();
+
+            diagLogger = GetComponent<DiagnosticLogger>();
+            if (diagLogger != null)
+            {
+                diagLogger.Configure(enableTelemetryLogging, gameObject.name, "real");
+            }
         }
 
         public override void OnEpisodeBegin()
@@ -75,10 +96,14 @@ namespace YandexCamp.Robotics.RealRobot
             searchHeadingAccum = 0f;
         }
 
-        // Копия RobotBrain.Update() — Time.deltaTime, не Time.fixedDeltaTime, метод называется
-        // Update, не FixedUpdate. См. комментарий в оригинале: копим здесь для точности (Update
-        // вызывается каждый кадр), а не в такте решений ML-Agents.
-        private void Update()
+        // Синхронизировано с RobotBrain.FixedUpdate() (там перенесено из Update() из-за ускоренного
+        // time_scale обучения, при котором Update() отставал от такта решений Academy). На реальном
+        // роботе time_scale всегда 1x, но тот же риск есть при просевшем render-FPS управляющего
+        // ноутбука: FixedUpdate гарантированно тикает не реже такта решений ML-Agents (Academy на
+        // нём и построена), а Update — только не реже кадра рендера, который может проседать ниже
+        // физического такта. Time.deltaTime внутри FixedUpdate возвращает Time.fixedDeltaTime
+        // автоматически — явно менять не нужно.
+        private void FixedUpdate()
         {
             if (yoloCamera.BallVisible)
             {
@@ -140,6 +165,22 @@ namespace YandexCamp.Robotics.RealRobot
             sensor.AddObservation(obsUsClosingRate);
             sensor.AddObservation(obsSearchHeading);
 
+            logUS = obsUS;
+            logLeftIr = obsLeftIR >= 0.5f;
+            logRightIr = obsRightIR >= 0.5f;
+            logGripperIr = obsGripperIR >= 0.5f;
+            logCamAngle = obsCamAngle;
+            logCamDistance = obsCamDistance;
+            logLastKnownAngle = obsLastKnownAngle;
+            logBallVisible = obsBallVisible >= 0.5f;
+            logServoAngle = obsServoAngle;
+            logHasBall = obsHasBall >= 0.5f;
+            logLastGas = obsLastGas;
+            logLastSteer = obsLastSteer;
+            logTimeSinceLastSeen = obsTimeSinceLastSeen;
+            logUsClosingRate = obsUsClosingRate;
+            logSearchHeading = obsSearchHeading;
+
             if (logObservationVector && Time.unscaledTime >= nextObservationLogTime)
             {
                 Debug.Log(
@@ -180,6 +221,19 @@ namespace YandexCamp.Robotics.RealRobot
 
             previousGas = gas;
             previousSteer = steer;
+
+            if (diagLogger != null)
+            {
+                diagLogger.LogStep(
+                    StepCount,
+                    logUS, logLeftIr, logRightIr, logGripperIr,
+                    logCamAngle, logCamDistance, logLastKnownAngle, logBallVisible,
+                    logServoAngle, logHasBall,
+                    logLastGas, logLastSteer, logTimeSinceLastSeen, logUsClosingRate, logSearchHeading,
+                    gas, steer, servoInput, gripCommand);
+                // holdTicks/displacement*/heading/speed остаются null — ground-truth недоступен
+                // на реальном роботе (нет GPS/энкодеров, см. RealRobotBrain — "Чего здесь нет").
+            }
         }
 
         public override void Heuristic(in ActionBuffers actionsOut)

@@ -766,6 +766,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: cfdb0d7ee3cb5aa6abb018d4c8f8b51e, type: 3}
       insertIndex: -1
       addedObject: {fileID: 3182808257552418614}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: cfdb0d7ee3cb5aa6abb018d4c8f8b51e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5281899721671647414}
   m_SourcePrefab: {fileID: 100100000, guid: cfdb0d7ee3cb5aa6abb018d4c8f8b51e, type: 3}
 --- !u!4 &3428525124746527906 stripped
 Transform:
@@ -995,7 +998,8 @@ MonoBehaviour:
   ballTag: TargetBall
   obstacleTag: Obstacle
   arenaGenerator: {fileID: 733740498265605434}
-  debugLogging: 1
+  diagLoggingEnabled: 0
+  debugLogging: 0
 --- !u!65 &3182808257552418614
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -1017,6 +1021,22 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.5215655, y: 0.7280136, z: 0.5833128}
   m_Center: {x: 2.983186, y: 0.5278256, z: 0.36912185}
+--- !u!114 &5281899721671647414
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5604388871943438867}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 207e7a5af24e9dfab9e53b59fb303eb8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DiagnosticLogger
+  enableLogging: 0
+  logEveryN: 1
+  maxRows: 2000
+  source: sim
 --- !u!4 &6617645685716337991 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -7290982971876656635, guid: cfdb0d7ee3cb5aa6abb018d4c8f8b51e, type: 3}

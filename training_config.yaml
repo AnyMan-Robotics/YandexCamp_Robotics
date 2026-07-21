@@ -91,8 +91,8 @@ environment_parameters:
   reward_reverse_penalty_weight: 0.2            # penalty for driving in reverse
   reward_obstacle_collision_enter_penalty: -2  # one-time penalty on contact with a wall/obstacle
   reward_obstacle_collision_stay_penalty: -0.016 # penalty per physics tick while contact continues
-  reward_obstacle_collision_terminate: 1   # 1 = hard mode: any obstacle contact ends the episode instead of the soft enter/stay penalties above
-  reward_obstacle_terminal_penalty: -20   # only applied when reward_obstacle_collision_terminate is 1
+  reward_obstacle_collision_terminate: 0   # 1 = hard mode: any obstacle contact ends the episode instead of the soft enter/stay penalties above
+  reward_obstacle_terminal_penalty: -30   # only applied when reward_obstacle_collision_terminate is 1
   reward_near_ball_speed_penalty_weight: 0.02    # penalty for gas the closer the robot gets to the ball (prevents ramming it)
   reward_ball_disturbance_speed_threshold: 0   # m/s; ball speed above this (while not held) is treated as "knocked"
   reward_ball_disturbance_penalty_weight: 0
@@ -144,7 +144,8 @@ environment_parameters:
   dr_turn_speed_max: 160.0
   dr_drive_smoothing_min: 5.0  # drive inertia: TrackController.maxPwmStep (base 15)
   dr_drive_smoothing_max: 30.0
-  dr_motor_asymmetry: 0.15      # left/right effective-speed mismatch at the same PWM, +-10%, sampled independently per side
+  dr_motor_pwm_gain_min: 0.85   # left/right independent PWM-domain gain (applied before deadzone/ramp, sampled once per episode), +-15% around 1.0
+  dr_motor_pwm_gain_max: 1.15
   dr_track_friction_min: 0.35   # tile/linoleum on the low end, tracks slip and lose part of commanded speed
   dr_track_friction_max: 1.0   # 1.0 = full traction, no slip (carpet-like grip)
   dr_ir_threshold_asymmetry: 0.05  # +-5% jitter on each IR sensor's trigger distance, resampled on every individual reading (left/right/gripper independent) around sensor_ir_obstacle_distance/sensor_ir_gripper_distance
@@ -163,17 +164,39 @@ environment_parameters:
   dr_cam_angle_noise_amplitude: 0.03
   dr_cam_distance_noise_amplitude: 0.07
 
+  # Camera field of view — randomized once per episode, simulating lens/firmware variance between
+  # real robot instances. Horizontal FOV keeps SimulatedYoloCamera.horizontalFov (visibility cone)
+  # and the real Camera.fieldOfView in sync (its FOVAxisMode is Horizontal); vertical FOV only
+  # affects the visibility cone (viewport.y is never read anywhere).
+  dr_cam_horizontal_fov_min: 30.0  # base horizontalFov is 40 deg
+  dr_cam_horizontal_fov_max: 50.0
+  dr_cam_vertical_fov_min: 20.0    # base verticalFov is 30 deg
+  dr_cam_vertical_fov_max: 40.0
+
+  # Camera mounting tilt — offset in degrees relative to the prefab's baked-in 10 deg local-X
+  # tilt (not an absolute angle), simulating mounting-bracket variance between robot instances.
+  dr_cam_tilt_min: -6.0
+  dr_cam_tilt_max: 6.0
+
   # YOLO burst dropout: once the robot spins faster than the threshold, with the given chance we
   # blind the ball observations for a random number of steps.
-  dr_dropout_angular_speed_threshold: 30.0  # deg/s
-  dr_dropout_chance: 0.15
+  dr_dropout_angular_speed_threshold: 20.0  # deg/s
+  dr_dropout_chance: 0.25
   dr_dropout_min_steps: 5
-  dr_dropout_max_steps: 15
+  dr_dropout_max_steps: 50
 
   # Action latency queue — lag, in physics steps, between the policy's decision and it actually
   # being applied (simulates Wi-Fi/ROS ping).
-  dr_action_latency_min_steps: 8
-  dr_action_latency_max_steps: 13
+  dr_action_latency_min_steps: 5
+  dr_action_latency_max_steps: 100
+
+  # Incoming sensor data latency (Wi-Fi/ROS ping ~300ms, affects US+IR+camera together — they
+  # arrive over the same network path on the real robot). Same unit as dr_action_latency_*_steps:
+  # 1 step = 1 physics tick = Time.fixedDeltaTime (0.02s) — NOT a decision period, despite the name
+  # (TakeActionsBetweenDecisions=1 means OnActionReceived/the observation buffer both tick every
+  # physics step, see RobotBrain.cs comments). 10-20 steps ~= 200-400ms, around the observed ~300ms.
+  dr_observation_latency_min_steps: 5
+  dr_observation_latency_max_steps: 100
 
 
 checkpoint_settings:

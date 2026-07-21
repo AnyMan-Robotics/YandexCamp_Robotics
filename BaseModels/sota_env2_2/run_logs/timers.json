@@ -1,0 +1,1550 @@
+{
+    "name": "root",
+    "gauges": {
+        "GFSX_Brain.Policy.Entropy.mean": {
+            "value": 1.5631424188613892,
+            "min": 1.5586094856262207,
+            "max": 1.6148053407669067,
+            "count": 74
+        },
+        "GFSX_Brain.Policy.Entropy.sum": {
+            "value": 68621.953125,
+            "min": 40086.390625,
+            "max": 94732.0234375,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_rows.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_rows.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_columns.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_columns.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_spacing_x.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_spacing_x.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_spacing_z.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_spacing_z.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.sensor_us_max_distance.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.sensor_us_max_distance.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.sensor_us_ray_count.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.sensor_us_ray_count.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.sensor_us_cone_angle.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.sensor_us_cone_angle.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.sensor_ir_obstacle_distance.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.sensor_ir_obstacle_distance.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.sensor_ir_gripper_distance.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.sensor_ir_gripper_distance.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.servo_rotation_speed.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.servo_rotation_speed.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.servo_max_angle.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.servo_max_angle.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.diag_logging_enabled.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.diag_logging_enabled.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.debug_logging_enabled.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.debug_logging_enabled.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_near_threshold.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_near_threshold.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_distance_near_weight.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_distance_near_weight.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_distance_far_weight.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_distance_far_weight.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_step_penalty.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_step_penalty.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_action_rate_penalty_weight.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_action_rate_penalty_weight.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_servo_rate_penalty_weight.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_servo_rate_penalty_weight.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_facing_weight.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_facing_weight.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_wall_proximity_penalty_weight.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_wall_proximity_penalty_weight.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_reverse_penalty_weight.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_reverse_penalty_weight.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_obstacle_collision_enter_penalty.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_obstacle_collision_enter_penalty.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_obstacle_collision_stay_penalty.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_obstacle_collision_stay_penalty.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_obstacle_collision_terminate.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_obstacle_collision_terminate.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_obstacle_terminal_penalty.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_obstacle_terminal_penalty.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_near_ball_speed_penalty_weight.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_near_ball_speed_penalty_weight.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_ball_disturbance_speed_threshold.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_ball_disturbance_speed_threshold.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_ball_disturbance_penalty_weight.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_ball_disturbance_penalty_weight.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_grab_success.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_grab_success.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_grab_hold_tick.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_grab_hold_tick.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.grab_hold_required_ticks.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.grab_hold_required_ticks.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_fall_penalty.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_fall_penalty.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_ball_lost_penalty.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.reward_ball_lost_penalty.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.episode_arena_fall_height.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.episode_arena_fall_height.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.episode_max_arena_distance.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.episode_max_arena_distance.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.episode_time_limit.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.episode_time_limit.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.episode_timeout_penalty.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.episode_timeout_penalty.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_size_x.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_size_x.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_size_z.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_size_z.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_floor_thickness.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_floor_thickness.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_edge_margin.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_edge_margin.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_spawn_clearance.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_spawn_clearance.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_wall_height.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_wall_height.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_wall_thickness.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_wall_thickness.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_zone_buffer_width.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_zone_buffer_width.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_divider_jitter.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_divider_jitter.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_min_robot_ball_distance.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_min_robot_ball_distance.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_max_spawn_attempts.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_max_spawn_attempts.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_min_obstacles.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_min_obstacles.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_max_obstacles.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_max_obstacles.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_obstacle_min_size_x.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_obstacle_min_size_x.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_obstacle_min_size_y.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_obstacle_min_size_y.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_obstacle_min_size_z.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_obstacle_min_size_z.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_obstacle_max_size_x.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_obstacle_max_size_x.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_obstacle_max_size_y.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_obstacle_max_size_y.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_obstacle_max_size_z.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_obstacle_max_size_z.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_obstacle_keep_clear_radius.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_obstacle_keep_clear_radius.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_obstacle_min_separation.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_obstacle_min_separation.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_obstacle_max_placement_attempts.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.arena_obstacle_max_placement_attempts.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_enabled.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_enabled.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_robot_mass_min.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_robot_mass_min.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_robot_mass_max.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_robot_mass_max.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_move_speed_min.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_move_speed_min.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_move_speed_max.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_move_speed_max.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_turn_speed_min.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_turn_speed_min.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_turn_speed_max.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_turn_speed_max.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_drive_smoothing_min.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_drive_smoothing_min.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_drive_smoothing_max.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_drive_smoothing_max.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_motor_asymmetry.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_motor_asymmetry.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_track_friction_min.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_track_friction_min.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_track_friction_max.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_track_friction_max.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_ir_threshold_asymmetry.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_ir_threshold_asymmetry.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_ball_mass_scale_min.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_ball_mass_scale_min.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_ball_mass_scale_max.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_ball_mass_scale_max.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_ball_scale_min.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_ball_scale_min.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_ball_scale_max.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_ball_scale_max.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_us_noise_amplitude.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_us_noise_amplitude.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_cam_angle_noise_amplitude.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_cam_angle_noise_amplitude.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_cam_distance_noise_amplitude.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_cam_distance_noise_amplitude.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_dropout_angular_speed_threshold.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_dropout_angular_speed_threshold.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_dropout_chance.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_dropout_chance.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_dropout_min_steps.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_dropout_min_steps.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_dropout_max_steps.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_dropout_max_steps.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_action_latency_min_steps.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_action_latency_min_steps.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_action_latency_max_steps.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.LessonNumber.dr_action_latency_max_steps.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.EpisodeLength.mean": {
+            "value": 872.1086956521739,
+            "min": 192.78787878787878,
+            "max": 937.4594594594595,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.EpisodeLength.sum": {
+            "value": 40117.0,
+            "min": 6362.0,
+            "max": 46430.0,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.SuccessRate.mean": {
+            "value": 0.3793103448275862,
+            "min": 0.275,
+            "max": 0.5974025974025974,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.SuccessRate.sum": {
+            "value": 33.0,
+            "min": 22.0,
+            "max": 99.0,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.StepPenalty.mean": {
+            "value": -3.9239130396952575,
+            "min": -5.291772642556359,
+            "max": -0.7226867671807607,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.StepPenalty.sum": {
+            "value": -341.3804344534874,
+            "min": -395.05118203163147,
+            "max": -54.20150753855705,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.Distance.mean": {
+            "value": 5.21369306520484,
+            "min": 3.7442567324397538,
+            "max": 7.762742265478357,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.Distance.sum": {
+            "value": 453.59129667282104,
+            "min": 309.5715298652649,
+            "max": 1268.9741096496582,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.NearBallSpeed.mean": {
+            "value": -1.2503824782097477,
+            "min": -2.0321677242006575,
+            "max": -0.8167351468404134,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.NearBallSpeed.sum": {
+            "value": -108.78327560424805,
+            "min": -296.3790512382984,
+            "max": -61.255136013031006,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.BallDisturbance.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.BallDisturbance.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.ActionPenalty.mean": {
+            "value": -1.8319108051130142,
+            "min": -2.741856212125105,
+            "max": -0.4194993162155151,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.ActionPenalty.sum": {
+            "value": -159.37624004483223,
+            "min": -202.12230736017227,
+            "max": -31.462448716163635,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.ServoRate.mean": {
+            "value": -5.03255312915506,
+            "min": -6.945498596219456,
+            "max": -0.9957778263092041,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.ServoRate.sum": {
+            "value": -437.83212223649025,
+            "min": -521.7674663066864,
+            "max": -74.68333697319031,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.Facing.mean": {
+            "value": 1.8704300131113536,
+            "min": 0.9728947114944458,
+            "max": 2.771247510012094,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.Facing.sum": {
+            "value": 162.72741114068776,
+            "min": 72.96710336208344,
+            "max": 366.8349192738533,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.WallProximity.mean": {
+            "value": -4.244619422260372,
+            "min": -5.395702519837548,
+            "max": -0.7429946045080821,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.WallProximity.sum": {
+            "value": -369.2818897366524,
+            "min": -379.1446303129196,
+            "max": -55.724595338106155,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.Reverse.mean": {
+            "value": -0.10536740077980633,
+            "min": -0.9378416422585831,
+            "max": -0.030959328260893624,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.Reverse.sum": {
+            "value": -9.166963867843151,
+            "min": -101.28689736392698,
+            "max": -2.3219496195670217,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.Collision.mean": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.Collision.sum": {
+            "value": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.GrabHold.mean": {
+            "value": 4.551724137931035,
+            "min": 3.3,
+            "max": 7.220779220779221,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.GrabHold.sum": {
+            "value": 396.0,
+            "min": 264.0,
+            "max": 1188.0,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.Terminal.mean": {
+            "value": 4.068965517241379,
+            "min": -1.8375,
+            "max": 16.83116883116883,
+            "count": 74
+        },
+        "GFSX_Brain.Robot.Reward.Terminal.sum": {
+            "value": 354.0,
+            "min": -203.0,
+            "max": 1980.0,
+            "count": 74
+        },
+        "GFSX_Brain.Step.mean": {
+            "value": 53239497.0,
+            "min": 50319744.0,
+            "max": 53239497.0,
+            "count": 74
+        },
+        "GFSX_Brain.Step.sum": {
+            "value": 53239497.0,
+            "min": 50319744.0,
+            "max": 53239497.0,
+            "count": 74
+        },
+        "GFSX_Brain.Policy.ExtrinsicValueEstimate.mean": {
+            "value": 6.714958667755127,
+            "min": 5.580223560333252,
+            "max": 9.982658386230469,
+            "count": 74
+        },
+        "GFSX_Brain.Policy.ExtrinsicValueEstimate.sum": {
+            "value": 308.8880920410156,
+            "min": 223.2089385986328,
+            "max": 1010.3902587890625,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.CumulativeReward.mean": {
+            "value": 16.78781509399414,
+            "min": 1.4893924236297607,
+            "max": 47.11208541370998,
+            "count": 74
+        },
+        "GFSX_Brain.Environment.CumulativeReward.sum": {
+            "value": 772.2394943237305,
+            "min": 59.57569694519043,
+            "max": 5040.993139266968,
+            "count": 74
+        },
+        "GFSX_Brain.Policy.ExtrinsicReward.mean": {
+            "value": 16.78781509399414,
+            "min": 1.4893924236297607,
+            "max": 47.11208541370998,
+            "count": 74
+        },
+        "GFSX_Brain.Policy.ExtrinsicReward.sum": {
+            "value": 772.2394943237305,
+            "min": 59.57569694519043,
+            "max": 5040.993139266968,
+            "count": 74
+        },
+        "GFSX_Brain.IsTraining.mean": {
+            "value": 1.0,
+            "min": 1.0,
+            "max": 1.0,
+            "count": 74
+        },
+        "GFSX_Brain.IsTraining.sum": {
+            "value": 1.0,
+            "min": 1.0,
+            "max": 1.0,
+            "count": 74
+        },
+        "GFSX_Brain.Losses.PolicyLoss.mean": {
+            "value": 0.0737714491027873,
+            "min": 0.07079487045994029,
+            "max": 0.11893568815818677,
+            "count": 73
+        },
+        "GFSX_Brain.Losses.PolicyLoss.sum": {
+            "value": 0.0737714491027873,
+            "min": 0.07079487045994029,
+            "max": 0.11893568815818677,
+            "count": 73
+        },
+        "GFSX_Brain.Losses.ValueLoss.mean": {
+            "value": 3.6048301776250202,
+            "min": 1.7374737837484904,
+            "max": 10.623044927914938,
+            "count": 73
+        },
+        "GFSX_Brain.Losses.ValueLoss.sum": {
+            "value": 3.6048301776250202,
+            "min": 1.7374737837484904,
+            "max": 10.623044927914938,
+            "count": 73
+        },
+        "GFSX_Brain.Policy.LearningRate.mean": {
+            "value": 0.00011690599073762502,
+            "min": 0.00011690599073762502,
+            "max": 0.00012412289785086102,
+            "count": 73
+        },
+        "GFSX_Brain.Policy.LearningRate.sum": {
+            "value": 0.00011690599073762502,
+            "min": 0.00011690599073762502,
+            "max": 0.00012412289785086102,
+            "count": 73
+        },
+        "GFSX_Brain.Policy.Epsilon.mean": {
+            "value": 0.14676237499999997,
+            "min": 0.14676237499999997,
+            "max": 0.14964913899999996,
+            "count": 73
+        },
+        "GFSX_Brain.Policy.Epsilon.sum": {
+            "value": 0.14676237499999997,
+            "min": 0.14676237499999997,
+            "max": 0.14964913899999996,
+            "count": 73
+        },
+        "GFSX_Brain.Policy.Beta.mean": {
+            "value": 0.0023434425124999993,
+            "min": 0.0023434425124999993,
+            "max": 0.0024874920360999997,
+            "count": 73
+        },
+        "GFSX_Brain.Policy.Beta.sum": {
+            "value": 0.0023434425124999993,
+            "min": 0.0023434425124999993,
+            "max": 0.0024874920360999997,
+            "count": 73
+        }
+    },
+    "metadata": {
+        "timer_format_version": "0.1.0",
+        "start_time_seconds": "1784478986",
+        "python_version": "3.10.12 (main, Jul  5 2023, 18:54:27) [GCC 11.2.0]",
+        "command_line_arguments": "/home/sergey/.pyenv/versions/miniconda3-3.10-26.1.1-1/envs/mlagents/bin/mlagents-learn training_config.yaml --run-id=sota_env2_2 --env=Build/sota_v2/sota_v2.x86_64 --num-envs=8 --no-graphics --torch-device=cuda --initialize-from test_sota_env_2 --resume",
+        "mlagents_version": "1.1.0",
+        "mlagents_envs_version": "1.1.0",
+        "communication_protocol_version": "1.5.0",
+        "pytorch_version": "2.2.1+cu121",
+        "numpy_version": "1.23.5",
+        "end_time_seconds": "1784479668"
+    },
+    "total": 682.0334780489939,
+    "count": 1,
+    "self": 3.7474575730011566,
+    "children": {
+        "run_training.setup": {
+            "total": 0.07733486899815034,
+            "count": 1,
+            "self": 0.07733486899815034
+        },
+        "TrainerController.start_learning": {
+            "total": 678.2086856069945,
+            "count": 1,
+            "self": 5.805963649196201,
+            "children": {
+                "TrainerController._reset_env": {
+                    "total": 1.9367922600067686,
+                    "count": 1,
+                    "self": 1.9367922600067686
+                },
+                "TrainerController.advance": {
+                    "total": 670.0630189047952,
+                    "count": 30745,
+                    "self": 6.039973702994757,
+                    "children": {
+                        "env_step": {
+                            "total": 386.5430588892632,
+                            "count": 30745,
+                            "self": 144.97727190733713,
+                            "children": {
+                                "SubprocessEnvManager._take_step": {
+                                    "total": 240.9236319543852,
+                                    "count": 126585,
+                                    "self": 10.095859521257808,
+                                    "children": {
+                                        "TorchPolicy.evaluate": {
+                                            "total": 230.8277724331274,
+                                            "count": 123044,
+                                            "self": 230.8277724331274
+                                        }
+                                    }
+                                },
+                                "workers": {
+                                    "total": 0.6421550275408663,
+                                    "count": 30744,
+                                    "self": 0.0,
+                                    "children": {
+                                        "worker_root": {
+                                            "total": 5419.762790973502,
+                                            "count": 126577,
+                                            "is_parallel": true,
+                                            "self": 4567.374889179089,
+                                            "children": {
+                                                "run_training.setup": {
+                                                    "total": 0.0,
+                                                    "count": 0,
+                                                    "is_parallel": true,
+                                                    "self": 0.0,
+                                                    "children": {
+                                                        "steps_from_proto": {
+                                                            "total": 0.007459243002813309,
+                                                            "count": 8,
+                                                            "is_parallel": true,
+                                                            "self": 0.002849306969437748,
+                                                            "children": {
+                                                                "_process_rank_one_or_two_observation": {
+                                                                    "total": 0.004609936033375561,
+                                                                    "count": 16,
+                                                                    "is_parallel": true,
+                                                                    "self": 0.004609936033375561
+                                                                }
+                                                            }
+                                                        },
+                                                        "UnityEnvironment.step": {
+                                                            "total": 0.2847453169961227,
+                                                            "count": 8,
+                                                            "is_parallel": true,
+                                                            "self": 0.001203830004669726,
+                                                            "children": {
+                                                                "UnityEnvironment._generate_step_input": {
+                                                                    "total": 0.0025216349895345047,
+                                                                    "count": 8,
+                                                                    "is_parallel": true,
+                                                                    "self": 0.0025216349895345047
+                                                                },
+                                                                "communicator.exchange": {
+                                                                    "total": 0.2781028760073241,
+                                                                    "count": 8,
+                                                                    "is_parallel": true,
+                                                                    "self": 0.2781028760073241
+                                                                },
+                                                                "steps_from_proto": {
+                                                                    "total": 0.002916975994594395,
+                                                                    "count": 8,
+                                                                    "is_parallel": true,
+                                                                    "self": 0.0011052909831050783,
+                                                                    "children": {
+                                                                        "_process_rank_one_or_two_observation": {
+                                                                            "total": 0.0018116850114893168,
+                                                                            "count": 16,
+                                                                            "is_parallel": true,
+                                                                            "self": 0.0018116850114893168
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                "UnityEnvironment.step": {
+                                                    "total": 852.3879017944128,
+                                                    "count": 126569,
+                                                    "is_parallel": true,
+                                                    "self": 19.570364125087508,
+                                                    "children": {
+                                                        "UnityEnvironment._generate_step_input": {
+                                                            "total": 28.370533296299982,
+                                                            "count": 126569,
+                                                            "is_parallel": true,
+                                                            "self": 28.370533296299982
+                                                        },
+                                                        "communicator.exchange": {
+                                                            "total": 758.9120384540292,
+                                                            "count": 126569,
+                                                            "is_parallel": true,
+                                                            "self": 758.9120384540292
+                                                        },
+                                                        "steps_from_proto": {
+                                                            "total": 45.53496591899602,
+                                                            "count": 126569,
+                                                            "is_parallel": true,
+                                                            "self": 16.030513835939928,
+                                                            "children": {
+                                                                "_process_rank_one_or_two_observation": {
+                                                                    "total": 29.504452083056094,
+                                                                    "count": 253138,
+                                                                    "is_parallel": true,
+                                                                    "self": 29.504452083056094
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "trainer_advance": {
+                            "total": 277.4799863125372,
+                            "count": 30744,
+                            "self": 4.968489538106951,
+                            "children": {
+                                "process_trajectory": {
+                                    "total": 186.75254682844388,
+                                    "count": 30744,
+                                    "self": 186.10184640044463,
+                                    "children": {
+                                        "RLTrainer._checkpoint": {
+                                            "total": 0.6507004279992543,
+                                            "count": 6,
+                                            "self": 0.6507004279992543
+                                        }
+                                    }
+                                },
+                                "_update_policy": {
+                                    "total": 85.75894994598639,
+                                    "count": 73,
+                                    "self": 26.564592851063935,
+                                    "children": {
+                                        "TorchPPOOptimizer.update": {
+                                            "total": 59.19435709492245,
+                                            "count": 4413,
+                                            "self": 59.19435709492245
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "trainer_threads": {
+                    "total": 2.3750035325065255e-06,
+                    "count": 1,
+                    "self": 2.3750035325065255e-06
+                },
+                "TrainerController._save_models": {
+                    "total": 0.4029084179928759,
+                    "count": 1,
+                    "self": 0.0008037869993131608,
+                    "children": {
+                        "RLTrainer._checkpoint": {
+                            "total": 0.40210463099356275,
+                            "count": 1,
+                            "self": 0.40210463099356275
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

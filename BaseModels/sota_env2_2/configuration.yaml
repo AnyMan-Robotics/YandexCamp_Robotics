@@ -1,0 +1,855 @@
+default_settings: null
+behaviors:
+  GFSX_Brain:
+    trainer_type: ppo
+    hyperparameters:
+      batch_size: 2048
+      buffer_size: 40960
+      learning_rate: 0.00025
+      beta: 0.005
+      epsilon: 0.2
+      lambd: 0.95
+      num_epoch: 3
+      shared_critic: false
+      learning_rate_schedule: linear
+      beta_schedule: linear
+      epsilon_schedule: linear
+    checkpoint_interval: 500000
+    network_settings:
+      normalize: true
+      hidden_units: 256
+      num_layers: 2
+      vis_encode_type: simple
+      memory:
+        sequence_length: 64
+        memory_size: 256
+      goal_conditioning_type: hyper
+      deterministic: false
+    reward_signals:
+      extrinsic:
+        gamma: 0.99
+        strength: 1.0
+        network_settings:
+          normalize: false
+          hidden_units: 128
+          num_layers: 2
+          vis_encode_type: simple
+          memory: null
+          goal_conditioning_type: hyper
+          deterministic: false
+    init_path: null
+    keep_checkpoints: 5
+    even_checkpoints: false
+    max_steps: 100000000
+    time_horizon: 4000
+    summary_freq: 40000
+    threaded: false
+    self_play: null
+    behavioral_cloning: null
+env_settings:
+  env_path: Build/sota_v2/sota_v2.x86_64
+  env_args: null
+  base_port: 5005
+  num_envs: 8
+  num_areas: 1
+  timeout_wait: 60
+  seed: -1
+  max_lifetime_restarts: 10
+  restarts_rate_limit_n: 1
+  restarts_rate_limit_period_s: 60
+engine_settings:
+  width: 84
+  height: 84
+  quality_level: 5
+  time_scale: 20
+  target_frame_rate: -1
+  capture_frame_rate: 60
+  no_graphics: true
+  no_graphics_monitor: false
+environment_parameters:
+  arena_rows:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5559
+          value: 5
+      name: arena_rows
+      completion_criteria: null
+  arena_columns:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5560
+          value: 5
+      name: arena_columns
+      completion_criteria: null
+  arena_spacing_x:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5561
+          value: 8.0
+      name: arena_spacing_x
+      completion_criteria: null
+  arena_spacing_z:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5562
+          value: 9.0
+      name: arena_spacing_z
+      completion_criteria: null
+  sensor_us_max_distance:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5563
+          value: 5.0
+      name: sensor_us_max_distance
+      completion_criteria: null
+  sensor_us_ray_count:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5564
+          value: 5
+      name: sensor_us_ray_count
+      completion_criteria: null
+  sensor_us_cone_angle:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5565
+          value: 30.0
+      name: sensor_us_cone_angle
+      completion_criteria: null
+  sensor_ir_obstacle_distance:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5566
+          value: 0.29
+      name: sensor_ir_obstacle_distance
+      completion_criteria: null
+  sensor_ir_gripper_distance:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5567
+          value: 0.08
+      name: sensor_ir_gripper_distance
+      completion_criteria: null
+  servo_rotation_speed:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5568
+          value: 90.0
+      name: servo_rotation_speed
+      completion_criteria: null
+  servo_max_angle:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5569
+          value: 60.0
+      name: servo_max_angle
+      completion_criteria: null
+  diag_logging_enabled:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5570
+          value: 0
+      name: diag_logging_enabled
+      completion_criteria: null
+  debug_logging_enabled:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5571
+          value: 0
+      name: debug_logging_enabled
+      completion_criteria: null
+  reward_near_threshold:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5572
+          value: 1.0
+      name: reward_near_threshold
+      completion_criteria: null
+  reward_distance_near_weight:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5573
+          value: 6
+      name: reward_distance_near_weight
+      completion_criteria: null
+  reward_distance_far_weight:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5574
+          value: 3
+      name: reward_distance_far_weight
+      completion_criteria: null
+  reward_step_penalty:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5575
+          value: -0.0017
+      name: reward_step_penalty
+      completion_criteria: null
+  reward_action_rate_penalty_weight:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5576
+          value: 0.02
+      name: reward_action_rate_penalty_weight
+      completion_criteria: null
+  reward_servo_rate_penalty_weight:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5577
+          value: 0.04
+      name: reward_servo_rate_penalty_weight
+      completion_criteria: null
+  reward_facing_weight:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5578
+          value: 0.014
+      name: reward_facing_weight
+      completion_criteria: null
+  reward_wall_proximity_penalty_weight:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5579
+          value: 0.003
+      name: reward_wall_proximity_penalty_weight
+      completion_criteria: null
+  reward_reverse_penalty_weight:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5580
+          value: 0.2
+      name: reward_reverse_penalty_weight
+      completion_criteria: null
+  reward_obstacle_collision_enter_penalty:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5581
+          value: -2
+      name: reward_obstacle_collision_enter_penalty
+      completion_criteria: null
+  reward_obstacle_collision_stay_penalty:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5582
+          value: -0.016
+      name: reward_obstacle_collision_stay_penalty
+      completion_criteria: null
+  reward_obstacle_collision_terminate:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5583
+          value: 1
+      name: reward_obstacle_collision_terminate
+      completion_criteria: null
+  reward_obstacle_terminal_penalty:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5584
+          value: -20
+      name: reward_obstacle_terminal_penalty
+      completion_criteria: null
+  reward_near_ball_speed_penalty_weight:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5585
+          value: 0.08
+      name: reward_near_ball_speed_penalty_weight
+      completion_criteria: null
+  reward_ball_disturbance_speed_threshold:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5586
+          value: 0
+      name: reward_ball_disturbance_speed_threshold
+      completion_criteria: null
+  reward_ball_disturbance_penalty_weight:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5587
+          value: 0
+      name: reward_ball_disturbance_penalty_weight
+      completion_criteria: null
+  reward_grab_success:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5588
+          value: 40.0
+      name: reward_grab_success
+      completion_criteria: null
+  reward_grab_hold_tick:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5589
+          value: 0.5
+      name: reward_grab_hold_tick
+      completion_criteria: null
+  grab_hold_required_ticks:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5590
+          value: 25
+      name: grab_hold_required_ticks
+      completion_criteria: null
+  reward_fall_penalty:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5591
+          value: -2.0
+      name: reward_fall_penalty
+      completion_criteria: null
+  reward_ball_lost_penalty:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5592
+          value: -3.0
+      name: reward_ball_lost_penalty
+      completion_criteria: null
+  episode_arena_fall_height:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5593
+          value: -1.0
+      name: episode_arena_fall_height
+      completion_criteria: null
+  episode_max_arena_distance:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5594
+          value: 20.0
+      name: episode_max_arena_distance
+      completion_criteria: null
+  episode_time_limit:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5595
+          value: 300
+      name: episode_time_limit
+      completion_criteria: null
+  episode_timeout_penalty:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5596
+          value: -1.0
+      name: episode_timeout_penalty
+      completion_criteria: null
+  arena_size_x:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5597
+          value: 5.0
+      name: arena_size_x
+      completion_criteria: null
+  arena_size_z:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5598
+          value: 6.0
+      name: arena_size_z
+      completion_criteria: null
+  arena_floor_thickness:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5599
+          value: 0.2
+      name: arena_floor_thickness
+      completion_criteria: null
+  arena_edge_margin:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5600
+          value: 0.5
+      name: arena_edge_margin
+      completion_criteria: null
+  arena_spawn_clearance:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5601
+          value: 0.05
+      name: arena_spawn_clearance
+      completion_criteria: null
+  arena_wall_height:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5602
+          value: 0.4
+      name: arena_wall_height
+      completion_criteria: null
+  arena_wall_thickness:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5603
+          value: 0.1
+      name: arena_wall_thickness
+      completion_criteria: null
+  arena_zone_buffer_width:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5604
+          value: 1.4
+      name: arena_zone_buffer_width
+      completion_criteria: null
+  arena_divider_jitter:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5605
+          value: 0.3
+      name: arena_divider_jitter
+      completion_criteria: null
+  arena_min_robot_ball_distance:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5606
+          value: 3.0
+      name: arena_min_robot_ball_distance
+      completion_criteria: null
+  arena_max_spawn_attempts:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5607
+          value: 30
+      name: arena_max_spawn_attempts
+      completion_criteria: null
+  arena_min_obstacles:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5608
+          value: 6
+      name: arena_min_obstacles
+      completion_criteria: null
+  arena_max_obstacles:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5609
+          value: 10
+      name: arena_max_obstacles
+      completion_criteria: null
+  arena_obstacle_min_size_x:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5610
+          value: 0.1
+      name: arena_obstacle_min_size_x
+      completion_criteria: null
+  arena_obstacle_min_size_y:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5611
+          value: 0.3
+      name: arena_obstacle_min_size_y
+      completion_criteria: null
+  arena_obstacle_min_size_z:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5612
+          value: 0.15
+      name: arena_obstacle_min_size_z
+      completion_criteria: null
+  arena_obstacle_max_size_x:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5613
+          value: 0.4
+      name: arena_obstacle_max_size_x
+      completion_criteria: null
+  arena_obstacle_max_size_y:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5614
+          value: 0.3
+      name: arena_obstacle_max_size_y
+      completion_criteria: null
+  arena_obstacle_max_size_z:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5615
+          value: 0.4
+      name: arena_obstacle_max_size_z
+      completion_criteria: null
+  arena_obstacle_keep_clear_radius:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5616
+          value: 0.6
+      name: arena_obstacle_keep_clear_radius
+      completion_criteria: null
+  arena_obstacle_min_separation:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5617
+          value: 0.4
+      name: arena_obstacle_min_separation
+      completion_criteria: null
+  arena_obstacle_max_placement_attempts:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5618
+          value: 20
+      name: arena_obstacle_max_placement_attempts
+      completion_criteria: null
+  dr_enabled:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5619
+          value: 1
+      name: dr_enabled
+      completion_criteria: null
+  dr_robot_mass_min:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5620
+          value: 1.0
+      name: dr_robot_mass_min
+      completion_criteria: null
+  dr_robot_mass_max:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5621
+          value: 4.0
+      name: dr_robot_mass_max
+      completion_criteria: null
+  dr_move_speed_min:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5622
+          value: 0.35
+      name: dr_move_speed_min
+      completion_criteria: null
+  dr_move_speed_max:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5623
+          value: 0.8
+      name: dr_move_speed_max
+      completion_criteria: null
+  dr_turn_speed_min:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5624
+          value: 80.0
+      name: dr_turn_speed_min
+      completion_criteria: null
+  dr_turn_speed_max:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5625
+          value: 160.0
+      name: dr_turn_speed_max
+      completion_criteria: null
+  dr_drive_smoothing_min:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5626
+          value: 5.0
+      name: dr_drive_smoothing_min
+      completion_criteria: null
+  dr_drive_smoothing_max:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5627
+          value: 30.0
+      name: dr_drive_smoothing_max
+      completion_criteria: null
+  dr_motor_asymmetry:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5628
+          value: 0.15
+      name: dr_motor_asymmetry
+      completion_criteria: null
+  dr_track_friction_min:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5629
+          value: 0.35
+      name: dr_track_friction_min
+      completion_criteria: null
+  dr_track_friction_max:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5630
+          value: 1.0
+      name: dr_track_friction_max
+      completion_criteria: null
+  dr_ir_threshold_asymmetry:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5631
+          value: 0.05
+      name: dr_ir_threshold_asymmetry
+      completion_criteria: null
+  dr_ball_mass_scale_min:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5632
+          value: 0.5
+      name: dr_ball_mass_scale_min
+      completion_criteria: null
+  dr_ball_mass_scale_max:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5633
+          value: 2.0
+      name: dr_ball_mass_scale_max
+      completion_criteria: null
+  dr_ball_scale_min:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5634
+          value: 0.8
+      name: dr_ball_scale_min
+      completion_criteria: null
+  dr_ball_scale_max:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5635
+          value: 1.2
+      name: dr_ball_scale_max
+      completion_criteria: null
+  dr_us_noise_amplitude:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5636
+          value: 0.05
+      name: dr_us_noise_amplitude
+      completion_criteria: null
+  dr_cam_angle_noise_amplitude:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5637
+          value: 0.03
+      name: dr_cam_angle_noise_amplitude
+      completion_criteria: null
+  dr_cam_distance_noise_amplitude:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5638
+          value: 0.07
+      name: dr_cam_distance_noise_amplitude
+      completion_criteria: null
+  dr_dropout_angular_speed_threshold:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5639
+          value: 30.0
+      name: dr_dropout_angular_speed_threshold
+      completion_criteria: null
+  dr_dropout_chance:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5640
+          value: 0.15
+      name: dr_dropout_chance
+      completion_criteria: null
+  dr_dropout_min_steps:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5641
+          value: 5
+      name: dr_dropout_min_steps
+      completion_criteria: null
+  dr_dropout_max_steps:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5642
+          value: 15
+      name: dr_dropout_max_steps
+      completion_criteria: null
+  dr_action_latency_min_steps:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5643
+          value: 8
+      name: dr_action_latency_min_steps
+      completion_criteria: null
+  dr_action_latency_max_steps:
+    curriculum:
+    - value:
+        sampler_type: constant
+        sampler_parameters:
+          seed: 5644
+          value: 13
+      name: dr_action_latency_max_steps
+      completion_criteria: null
+checkpoint_settings:
+  run_id: sota_env2_2
+  initialize_from: null
+  load_model: false
+  resume: true
+  force: false
+  train_model: true
+  inference: false
+  results_dir: results
+torch_settings:
+  device: cuda
+debug: false
