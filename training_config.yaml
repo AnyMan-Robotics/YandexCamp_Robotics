@@ -198,6 +198,18 @@ environment_parameters:
   dr_observation_latency_min_steps: 5
   dr_observation_latency_max_steps: 100
 
+  # US+IR+gripper refresh rate — on the real robot these three arrive together in one /sensor/data
+  # message off a ~10Hz timer, not every physics tick. Camera/YOLO deliberately NOT included here —
+  # separate UDP stream with its own cadence (camera FPS / YOLO inference speed), not 10Hz.
+  dr_sensor_update_rate_hz_min: 8.0
+  dr_sensor_update_rate_hz_max: 12.0
+
+  # Camera servo physical slew-rate cap (deg/s) — the real servo can't snap instantly to the
+  # commanded angle. Python-side node moves at most MAX_CAMERA_STEP=15 deg per received
+  # /cmd_camera_pan message, ~20Hz under good network conditions => ~300 deg/s nominal.
+  dr_camera_max_step_deg_per_sec_min: 250.0
+  dr_camera_max_step_deg_per_sec_max: 350.0
+
 
 checkpoint_settings:
   run_id: robot_training

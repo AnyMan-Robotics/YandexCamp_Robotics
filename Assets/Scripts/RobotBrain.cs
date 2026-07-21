@@ -145,6 +145,19 @@ public class RobotBrain : Agent
     // новая, без явной настройки в training_config.yaml поведение не меняется.
     private int drObservationLatencyMinSteps = 0;
     private int drObservationLatencyMaxSteps = 0;
+    // Частота обновления УЗ+ИК+клешни (Domain Randomization) — на реальном роботе эти три датчика
+    // идут одним сообщением /sensor/data с таймера ~10Гц, а не считываются на каждом физическом
+    // тике (50Гц), как раньше делала симуляция. Камера/YOLO сюда сознательно НЕ входит — это
+    // отдельный UDP-поток со своей частотой (FPS камеры/скорость инференса YOLO, не 10Гц), смешивать
+    // с частотой /sensor/data было бы неточно (см. SampleCurrentSensors()).
+    private float drSensorUpdateRateHzMin = 8f;
+    private float drSensorUpdateRateHzMax = 12f;
+    // Максимальная скорость поворота сервопривода камеры (Domain Randomization) — на реальном
+    // роботе физический угол серво не поспевает мгновенно за командой: Python-нода ограничивает
+    // движение MAX_CAMERA_STEP=15° за каждое полученное сообщение /cmd_camera_pan (~20Гц в
+    // идеальных условиях сети ⇒ ~300°/с) — см. RotateCameraServo()/appliedServoAngle.
+    private float drCameraMaxStepDegPerSecMin = 250f;
+    private float drCameraMaxStepDegPerSecMax = 350f;
 
     // Оставшееся число шагов симулированной потери мяча из вида YOLO (Burst Dropout).
     private int burstDropoutRemaining;
@@ -174,6 +187,17 @@ public class RobotBrain : Agent
     private int currentObservationLatencyTicks;
     private SensorSnapshot delayedSensors;
 
+    // Кэш последнего "физически считанного" значения УЗ/ИК/клешни — обновляется не каждый тик, а
+    // раз в currentSensorUpdatePeriodSeconds (Domain Randomization), имитируя реальную частоту
+    // /sensor/data (~10Гц). Между обновлениями SampleCurrentSensors() отдаёт именно эти сохранённые
+    // значения, а не свежий sensors.* — см. SampleCurrentSensors().
+    private float cachedUsNormalized = 1f;
+    private bool cachedLeftIr;
+    private bool cachedRightIr;
+    private bool cachedGripperIr;
+    private float nextSensorRefreshTime;
+    private float currentSensorUpdatePeriodSeconds;
+
     // Базовые масса/масштаб мяча, снятые один раз в Initialize() — рандомизация в OnEpisodeBegin
     // масштабирует относительно них, а не относительно результата предыдущего эпизода.
     private float ballBaseMass = 1f;
@@ -193,6 +217,16 @@ public class RobotBrain : Agent
     private float previousSteer;
     private float previousServoInput;
     private float servoAngle;
+    // "Физический" угол камеры — рэмп-лимитируется к servoAngle (см. RotateCameraServo(),
+    // currentCameraMaxStepDegPerSec), имитируя то, что реальный сервопривод не поспевает мгновенно
+    // за командой (Python-нода ограничивает шаг MAX_CAMERA_STEP за сообщение). obsServoAngle
+    // (наблюдение #9) при этом остаётся построен на КОМАНДНОМ servoAngle, а не на этом значении —
+    // реальный робот не отправляет назад в Unity фактический угол серво (нет такого топика), так
+    // что политика в принципе не может знать о рассинхроне и должна научиться быть устойчивой к
+    // нему; только фактически отрисованный поворот камеры (и то, что видит через него YOLO)
+    // использует appliedServoAngle.
+    private float appliedServoAngle;
+    private float currentCameraMaxStepDegPerSec = float.MaxValue;
     private float lastKnownHorizontalAngle;
     // Зашумлённое чтение камеры за текущий физический тик (Domain Randomization) — сэмплируется
     // один раз в FixedUpdate() и переиспользуется в CollectObservations(), чтобы наблюдение и
@@ -401,12 +435,25 @@ public class RobotBrain : Agent
 
     private SensorSnapshot SampleCurrentSensors()
     {
+        // УЗ/ИК/клешня обновляются не каждый тик, а раз в currentSensorUpdatePeriodSeconds —
+        // имитация реальной частоты /sensor/data (~10Гц), которая куда ниже физического тика
+        // симуляции (50Гц). Камера/YOLO читается живьём каждый тик — это отдельный UDP-поток со
+        // своей частотой (см. поле drSensorUpdateRateHzMin/Max).
+        if (Time.time >= nextSensorRefreshTime)
+        {
+            cachedUsNormalized = sensors.USNormalized;
+            cachedLeftIr = sensors.LeftIRObstacle;
+            cachedRightIr = sensors.RightIRObstacle;
+            cachedGripperIr = sensors.GripperHasBall;
+            nextSensorRefreshTime = Time.time + currentSensorUpdatePeriodSeconds;
+        }
+
         return new SensorSnapshot
         {
-            usNormalized = sensors.USNormalized,
-            leftIr = sensors.LeftIRObstacle,
-            rightIr = sensors.RightIRObstacle,
-            gripperIr = sensors.GripperHasBall,
+            usNormalized = cachedUsNormalized,
+            leftIr = cachedLeftIr,
+            rightIr = cachedRightIr,
+            gripperIr = cachedGripperIr,
             ballVisible = yoloCamera != null && yoloCamera.BallVisible,
             horizontalAngle = yoloCamera != null ? yoloCamera.HorizontalAngle : 0f,
             normalizedDistance = yoloCamera != null ? yoloCamera.NormalizedDistance : 1f
@@ -542,6 +589,10 @@ public class RobotBrain : Agent
         drActionLatencyMaxSteps = Mathf.RoundToInt(envParams.GetWithDefault("dr_action_latency_max_steps", drActionLatencyMaxSteps));
         drObservationLatencyMinSteps = Mathf.RoundToInt(envParams.GetWithDefault("dr_observation_latency_min_steps", drObservationLatencyMinSteps));
         drObservationLatencyMaxSteps = Mathf.RoundToInt(envParams.GetWithDefault("dr_observation_latency_max_steps", drObservationLatencyMaxSteps));
+        drSensorUpdateRateHzMin = envParams.GetWithDefault("dr_sensor_update_rate_hz_min", drSensorUpdateRateHzMin);
+        drSensorUpdateRateHzMax = envParams.GetWithDefault("dr_sensor_update_rate_hz_max", drSensorUpdateRateHzMax);
+        drCameraMaxStepDegPerSecMin = envParams.GetWithDefault("dr_camera_max_step_deg_per_sec_min", drCameraMaxStepDegPerSecMin);
+        drCameraMaxStepDegPerSecMax = envParams.GetWithDefault("dr_camera_max_step_deg_per_sec_max", drCameraMaxStepDegPerSecMax);
     }
 
     /// <summary>
@@ -630,10 +681,17 @@ public class RobotBrain : Agent
         transform.SetPositionAndRotation(episodeStartPosition, episodeStartRotation);
 
         servoAngle = 0f;
+        appliedServoAngle = 0f;
         if (cameraServo != null)
         {
             cameraServo.localRotation = cameraServoBaseRotation;
         }
+
+        cachedUsNormalized = 1f;
+        cachedLeftIr = false;
+        cachedRightIr = false;
+        cachedGripperIr = false;
+        nextSensorRefreshTime = 0f;
 
         previousGas = 0f;
         previousSteer = 0f;
@@ -690,6 +748,12 @@ public class RobotBrain : Agent
             actionBuffer.Clear();
             currentObservationLatencyTicks = 0;
             observationBuffer.Clear();
+            // При выключенном DR — без искусственной частоты обновления сенсоров (свежее значение
+            // каждый тик, currentSensorUpdatePeriodSeconds=0) и без искусственного отставания
+            // камеры (currentCameraMaxStepDegPerSec=float.MaxValue ⇒ appliedServoAngle мгновенно
+            // догоняет servoAngle через MoveTowards).
+            currentSensorUpdatePeriodSeconds = 0f;
+            currentCameraMaxStepDegPerSec = float.MaxValue;
             // Намеренно НЕ сбрасываем здесь LeftPwmGain/RightPwmGain, yoloCamera.HorizontalFov/
             // VerticalFov/VerticalTiltOffsetDegrees: domainRandomizationEnabled читается один раз в
             // LoadEnvironmentParameters() (Initialize()) и не меняется в течение жизни агента —
@@ -775,6 +839,12 @@ public class RobotBrain : Agent
             observationBuffer.Enqueue(neutralSnapshot);
         }
         delayedSensors = neutralSnapshot;
+
+        // Частота обновления УЗ/ИК/клешни и скорость поворота камеры — сэмплируются один раз за
+        // эпизод (см. комментарии у полей). nextSensorRefreshTime уже сброшен в OnEpisodeBegin() —
+        // первый же тик после этого возьмёт свежее (уже пост-телепортационное) показание.
+        currentSensorUpdatePeriodSeconds = 1f / Random.Range(drSensorUpdateRateHzMin, drSensorUpdateRateHzMax);
+        currentCameraMaxStepDegPerSec = Random.Range(drCameraMaxStepDegPerSecMin, drCameraMaxStepDegPerSecMax);
     }
 
     public override void CollectObservations(VectorSensor sensor)
@@ -979,9 +1049,18 @@ public class RobotBrain : Agent
         }
 
         servoAngle = Mathf.Clamp(servoAngle + input * servoRotationSpeed * Time.fixedDeltaTime, -servoMaxAngle, servoMaxAngle);
+
+        // Физический угол камеры рэмп-лимитируется к командному servoAngle (Domain Randomization,
+        // currentCameraMaxStepDegPerSec) — имитирует реальный сервопривод, который не поспевает
+        // мгновенно за командой (см. комментарий у appliedServoAngle). obsServoAngle (наблюдение #9,
+        // см. CollectObservations()) по-прежнему строится на servoAngle (командном), НЕ на этом —
+        // реальный робот не шлёт назад фактический угол серво.
+        appliedServoAngle = Mathf.MoveTowards(
+            appliedServoAngle, servoAngle, currentCameraMaxStepDegPerSec * Time.fixedDeltaTime);
+
         // Поворот применяется ОТНОСИТЕЛЬНО исходной ориентации (cameraServoBaseRotation),
         // а не заменяет её — иначе камера "прыгает" в identity-поворот кривой родительской кости.
-        cameraServo.localRotation = cameraServoBaseRotation * Quaternion.Euler(0f, servoAngle, 0f);
+        cameraServo.localRotation = cameraServoBaseRotation * Quaternion.Euler(0f, appliedServoAngle, 0f);
     }
 
     private void CalculateRewards(float gas, float steer, float servoInput)
