@@ -1,0 +1,1 @@
+﻿source,time,step,us,irL,irR,gripIR,ballAngle,ballDistCam,lastKnownAngle,ballSeen,camYaw,hasBall,lastGas,lastSteer,timeSinceLastSeen,usClosingRate,searchHeading,gas,steering,servoInput,gripCommand,ballDistAbs,holdTicks,displacementX,displacementZ,heading,speed
