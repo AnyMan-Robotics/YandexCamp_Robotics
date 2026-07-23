@@ -1,0 +1,44 @@
+--- unity_master_team2.py
++++ unity_master_team2.py
+@@ -246,8 +246,4 @@
+     servo.set(SERVO_BASE, ANGLE_BASE_DOWN)
+     time.sleep(0.3)
+-    servo.set(SERVO_CLAW, ANGLE_CLAW_CLOSE) 
+-    time.sleep(3.0)
+-    #servo.set(SERVO_BASE, ANGLE_BASE_UP)
+-    #time.sleep(0.3)
+     servo.set(SERVO_CAMERA_PAN, ANGLE_CAMERA_CENTER)
+     time.sleep(0.3)
+@@ -258,20 +254,20 @@
+ def gripper_callback(data):
+     cmd = data.data
+     if not HAS_SERVO: return
+     if cmd == 1:
+-        # Prepare to grab: опускаем руку и открываем клешню
++        # State 1: OPEN AND LOWERED.
+         servo.set(SERVO_SHOULDER, ANGLE_SHOULDER)
+         time.sleep(0.2)
+         servo.set(SERVO_ELBOW, ANGLE_ELBOW)
+         time.sleep(0.2)
++        servo.set(SERVO_BASE, ANGLE_BASE_DOWN)
++        time.sleep(0.4)
+         servo.set(SERVO_CLAW, ANGLE_CLAW_OPEN)
+     elif cmd == 2:
+-        # Grab: закрываем клешню и поднимаем руку
++        # State 2: CLOSED AND RAISED.
+         servo.set(SERVO_CLAW, ANGLE_CLAW_CLOSE)
+         time.sleep(0.5)
+-        servo.set(SERVO_ELBOW, ANGLE_ELBOW)
+-        time.sleep(0.2)
+-        servo.set(SERVO_SHOULDER, ANGLE_SHOULDER)
++        servo.set(SERVO_BASE, ANGLE_BASE_UP)
+     elif cmd == 3:
+         # Init: стартовая поза
+         init_arm()
+@@ -339,4 +335,4 @@
+-        ir_l = 1 if gpio.digital_read(gpio.IRF_R) == 0 else 0
+-        ir_r = 1 if gpio.digital_read(gpio.IRF_L) == 0 else 0
++        ir_l = 1 if gpio.digital_read(gpio.IRF_L) == 0 else 0
++        ir_r = 1 if gpio.digital_read(gpio.IRF_R) == 0 else 0
+         
+         ir_l_history.pop(0)

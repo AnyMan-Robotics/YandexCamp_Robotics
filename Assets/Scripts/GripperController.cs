@@ -11,22 +11,12 @@ public class GripperController : MonoBehaviour
     private Rigidbody heldBallRigidbody;
     private Collider heldBallCollider;
     private bool isHoldingBall;
-    private int pendingCommand; // 0 = стоять, 1 = закрыть/схватить, 2 = открыть/отпустить
 
     public bool IsHoldingBall => isHoldingBall;
 
     private void Awake()
     {
         sensors = GetComponent<VirtualSensors>();
-    }
-
-    /// <summary>
-    /// Команда клешне от ИИ-агента (RobotBrain.OnActionReceived) или другого контроллера.
-    /// 0 = стоять, 1 = попытаться схватить мяч, 2 = отпустить мяч.
-    /// </summary>
-    public void SetGripCommand(int command)
-    {
-        pendingCommand = command;
     }
 
     /// <summary>
@@ -49,21 +39,22 @@ public class GripperController : MonoBehaviour
         heldBallRigidbody = null;
         heldBallCollider = null;
         isHoldingBall = false;
-        pendingCommand = 0;
     }
 
     private void FixedUpdate()
     {
-        if (sensors != null)
+        // Захват — не решение политики, а автоматика клешни по ИК-датчику: закрывается сама,
+        // как только в захвате появляется мяч. Точная копия независимого ROS-узла
+        // unity_gripper_ir_team2.py, который на реальном роботе управляет клешнёй по IR_M в
+        // обход всех решений политики. Обратного (авто-открытие) намеренно нет: мяч в захвате
+        // кинематически прибит к holdPoint ниже, поэтому сенсор физически не может "отпустить"
+        // сам — единственный путь разжать клешню в течение эпизода отсутствует, а нужен он и не
+        // был: удержание мяча — это терминальное условие успеха (см. RobotBrain.CalculateRewards),
+        // эпизод завершается раньше, чем мог бы понадобиться отпуск. Между эпизодами клешня
+        // безусловно сбрасывается через ForceRelease() (RobotBrain.OnEpisodeBegin).
+        if (sensors != null && !isHoldingBall && sensors.GripperHasBall)
         {
-            if (pendingCommand == 1 && !isHoldingBall && sensors.GripperHasBall)
-            {
-                TryGrabBall();
-            }
-            else if (pendingCommand == 2 && isHoldingBall)
-            {
-                ReleaseBall();
-            }
+            TryGrabBall();
         }
 
         // Мяч НЕ делаем дочерним объектом робота: Rigidbody-ребёнок под Rigidbody-родителем
@@ -105,24 +96,5 @@ public class GripperController : MonoBehaviour
             isHoldingBall = true;
             return;
         }
-    }
-
-    private void ReleaseBall()
-    {
-        if (heldBallRigidbody == null)
-        {
-            isHoldingBall = false;
-            return;
-        }
-
-        heldBallRigidbody.isKinematic = false;
-        if (heldBallCollider != null)
-        {
-            heldBallCollider.enabled = true;
-        }
-
-        heldBallRigidbody = null;
-        heldBallCollider = null;
-        isHoldingBall = false;
     }
 }

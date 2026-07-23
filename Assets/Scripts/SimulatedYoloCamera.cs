@@ -1,3 +1,4 @@
+using Unity.MLAgents;
 using UnityEngine;
 
 [RequireComponent(typeof(Camera))]
@@ -12,6 +13,14 @@ public class SimulatedYoloCamera : MonoBehaviour
     [SerializeField] private float maxViewDistance = 2.0f;
     [SerializeField] private float horizontalFov = 40f;
     [SerializeField] private float verticalFov = 30f;
+    [Tooltip("Фиксированный коэффициент нормировки для NormalizedDistance (сколько метров = 1.0). " +
+             "Специально ОТДЕЛЁН от maxViewDistance (Domain Randomization дальности детекции, см. " +
+             "RobotBrain.ApplyDomainRandomization()) — если бы NormalizedDistance считался через тот " +
+             "же (теперь рандомизируемый по эпизодам) maxViewDistance, одно и то же нормированное " +
+             "значение обзора значило бы РАЗНУЮ физическую дистанцию в разных эпизодах, и сеть не " +
+             "смогла бы выучить стабильную связь между наблюдением и реальным расстоянием до мяча. " +
+             "Читается один раз через ApplyEnvironmentParameters(), не участвует в DR.")]
+    [SerializeField] private float distanceNormalizationReference = 2.0f;
 
     private Camera cam;
     private Rigidbody ownRigidbody;
@@ -19,8 +28,8 @@ public class SimulatedYoloCamera : MonoBehaviour
 
     // Базовый (заданный в префабе) локальный поворот камеры, снятый один раз в Awake() — Domain
     // Randomization (VerticalTiltOffsetDegrees) применяет смещение относительно него, а не заменяет
-    // его целиком (аналогично тому, как RobotBrain.RotateCameraServo() поворачивает сервопривод
-    // относительно cameraServoBaseRotation).
+    // его целиком (аналогично тому, как cameraServoBaseRotation в RobotBrain — камера зафиксирована
+    // на этом же базовом повороте, сервопривод больше не поворачивается вообще).
     private Quaternion cameraBaseLocalRotation;
     private float verticalTiltOffsetDegrees = 0f;
 
@@ -55,6 +64,13 @@ public class SimulatedYoloCamera : MonoBehaviour
 
     public float VerticalFov { get => verticalFov; set => verticalFov = value; }
 
+    // Дальность детекции мяча (Domain Randomization, RobotBrain.ApplyDomainRandomization()) —
+    // имитирует разброс надёжности распознавания YOLO между условиями/экземплярами робота
+    // (освещение, контраст мяча, порог уверенности модели): иногда мяч уверенно виден только
+    // вплотную, иногда — почти на всю арену. Влияет ТОЛЬКО на порог BallVisible (inRange в
+    // DetectBall()) — на NormalizedDistance не влияет, см. distanceNormalizationReference выше.
+    public float MaxViewDistance { get => maxViewDistance; set => maxViewDistance = value; }
+
     // Вертикальный наклон камеры относительно сервопривода (Domain Randomization) — имитирует
     // разброс механического крепления камеры между экземплярами робота (плата/держатель
     // прикручены не идеально одинаково). Значение — СМЕЩЕНИЕ в градусах относительно baked-in
@@ -68,6 +84,19 @@ public class SimulatedYoloCamera : MonoBehaviour
             verticalTiltOffsetDegrees = value;
             transform.localRotation = cameraBaseLocalRotation * Quaternion.Euler(value, 0f, 0f);
         }
+    }
+
+    /// <summary>
+    /// Базовые (не рандомизируемые по эпизодам) параметры камеры из environment_parameters —
+    /// см. VirtualSensors.ApplyEnvironmentParameters() для точно того же паттерна. Вызывается
+    /// один раз из RobotBrain.Initialize(), в отличие от HorizontalFov/VerticalFov/MaxViewDistance
+    /// выше, которые Domain Randomization пересэмплирует каждый эпизод.
+    /// </summary>
+    public void ApplyEnvironmentParameters()
+    {
+        var envParams = Academy.Instance.EnvironmentParameters;
+        distanceNormalizationReference = envParams.GetWithDefault(
+            "sensor_cam_distance_normalization", distanceNormalizationReference);
     }
 
     private void Awake()
@@ -158,7 +187,7 @@ public class SimulatedYoloCamera : MonoBehaviour
         if (BallVisible)
         {
             HorizontalAngle = Mathf.Clamp(rawHorizontalAngle, -1f, 1f);
-            NormalizedDistance = Mathf.Clamp01(distance / maxViewDistance);
+            NormalizedDistance = Mathf.Clamp01(distance / distanceNormalizationReference);
         }
         else
         {

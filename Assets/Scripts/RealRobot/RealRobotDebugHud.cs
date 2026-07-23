@@ -39,8 +39,8 @@ namespace YandexCamp.Robotics.RealRobot
                 $"{(s.rightIrObstacle ? 1 : 0)} / {(s.gripperIrActive ? 1 : 0)}\n" +
                 $"YOLO visible/rawX/modelX/dist: {yolo?.BallVisible} / " +
                 $"{yolo?.RawHorizontalAngle:F3} / {yolo?.HorizontalAngle:F3} / " +
-                $"{yolo?.NormalizedDistance:F3}\n" +
-                $"Command gas/steer/camera: {c.throttle:F2} / {c.steering:F2} / {c.cameraVelocity:F2}\n" +
+                $"{yolo?.NormalizedDistance:F3}   class={yolo?.ClassName}({yolo?.ClassId})\n" +
+                $"Command gas/steer/camera: {c.throttle:F2} / {c.steering:F2} / {c.cameraAngle:F2}\n" +
                 $"Target linear/angular: {c.throttle * gateway.MaximumLinearMetersPerSecond:F3} m/s / " +
                 $"{c.steering * gateway.MaximumAngularRadiansPerSecond * gateway.TurnSensitivity:F3} rad/s\n" +
                 $"Published linear/angular: {gateway.LastPublishedLinearMetersPerSecond:F3} m/s / " +

@@ -403,7 +403,7 @@ PrefabInstance:
     - target: {fileID: 410484060197111687, guid: 634fde8c6a21dc38e90ef6c0fba1e7af, type: 3}
       propertyPath: m_Model
       value: 
-      objectReference: {fileID: 5022602860645237092, guid: 13a6bd5753ebc7511ac7dc0f7319d842, type: 3}
+      objectReference: {fileID: 5022602860645237092, guid: d256d1c36eb8ffe7987a0a467dd4a76f, type: 3}
     - target: {fileID: 410484060197111687, guid: 634fde8c6a21dc38e90ef6c0fba1e7af, type: 3}
       propertyPath: m_BehaviorType
       value: 0
@@ -518,11 +518,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5281899721671647414, guid: 634fde8c6a21dc38e90ef6c0fba1e7af, type: 3}
       propertyPath: maxRows
-      value: 4000
+      value: 100000
       objectReference: {fileID: 0}
     - target: {fileID: 5281899721671647414, guid: 634fde8c6a21dc38e90ef6c0fba1e7af, type: 3}
       propertyPath: enableLogging
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 5919782526380385032, guid: 634fde8c6a21dc38e90ef6c0fba1e7af, type: 3}
       propertyPath: m_LocalPosition.x

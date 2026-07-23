@@ -12,6 +12,11 @@ namespace YandexCamp.Robotics.RealRobot
         [Range(0.05f, 1f)] [SerializeField] private float initialThrottleScale = 0.5f;
         [Range(0.05f, 1f)] [SerializeField] private float steeringScale = 1f;
         [Range(0.05f, 1f)] [SerializeField] private float cameraScale = 0.5f;
+        [Tooltip("Normalized units/second at cameraScale=1 — the robot-side node expects a normalized " +
+                 "target in [-1, 1], not degrees. RealRobotCommand.cameraAngle is now an absolute target " +
+                 "(see RealRobotRosGateway.Update()), so this controller integrates the Q/E hold locally " +
+                 "to keep the same rate-based manual-driving feel it always had.")]
+        [Min(0.05f)] [SerializeField] private float cameraMaxSlewPerSecond = 1.5f;
 
         [Header("Throttle presets")]
         [Range(0.05f, 1f)] [SerializeField] private float slowThrottleScale = 0.5f;
@@ -63,7 +68,16 @@ namespace YandexCamp.Robotics.RealRobot
 
             float throttle = ReadPair(keyboard.wKey.isPressed, keyboard.sKey.isPressed) * CurrentThrottleScale;
             float steering = ReadPair(keyboard.dKey.isPressed, keyboard.aKey.isPressed) * steeringScale;
-            float camera = ReadPair(keyboard.eKey.isPressed, keyboard.qKey.isPressed) * cameraScale;
+
+            // Клавиатура по-прежнему рулит камерой в rate-режиме (интуитивнее для оператора,
+            // держим Q/E — камера едет), хотя канал команды теперь несёт абсолютный угол
+            // (см. RealRobotCommand.cameraAngle/RealRobotRosGateway.Update()) — интегрируем сами,
+            // читая текущее положение камеры как базу перед отправкой.
+            float cameraDelta = ReadPair(keyboard.eKey.isPressed, keyboard.qKey.isPressed) *
+                cameraScale * cameraMaxSlewPerSecond * Time.deltaTime;
+            float cameraTarget = controlHub.Gateway != null
+                ? Mathf.Clamp(controlHub.Gateway.CameraYawNormalized + cameraDelta, -1f, 1f)
+                : 0f;
 
             RobotArmCommand arm = RobotArmCommand.None;
             if (keyboard.oKey.wasPressedThisFrame)
@@ -74,7 +88,7 @@ namespace YandexCamp.Robotics.RealRobot
             controlHub.SubmitManual(new RealRobotCommand(
                 throttle,
                 steering,
-                camera,
+                cameraTarget,
                 arm));
         }
 
@@ -98,6 +112,7 @@ namespace YandexCamp.Robotics.RealRobot
             initialThrottleScale = Mathf.Clamp(initialThrottleScale, 0.05f, 1f);
             steeringScale = Mathf.Clamp(steeringScale, 0.05f, 1f);
             cameraScale = Mathf.Clamp(cameraScale, 0.05f, 1f);
+            cameraMaxSlewPerSecond = Mathf.Max(0.05f, cameraMaxSlewPerSecond);
             slowThrottleScale = Mathf.Clamp(slowThrottleScale, 0.05f, 1f);
             mediumThrottleScale = Mathf.Clamp(mediumThrottleScale, 0.05f, 1f);
             fastThrottleScale = Mathf.Clamp(fastThrottleScale, 0.05f, 1f);

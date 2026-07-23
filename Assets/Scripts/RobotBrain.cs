@@ -50,10 +50,6 @@ public class RobotBrain : Agent
     // Значения по умолчанию используются, если конкретный ключ не передан (например, при ручном
     // тестировании в Editor без запущенного mlagents-learn).
 
-    // Camera Servo Settings
-    private float servoRotationSpeed = 90f; // градусов в секунду
-    private float servoMaxAngle = 60f;      // ограничение поворота от центра
-
     // Reward Shaping. Терминальный успех (grabSuccessReward) должен чётко доминировать над
     // накопленным за эпизод shaping-сигналом (distance/facing/wall/action/reverse) — иначе
     // "аккуратное блуждание" может конкурировать по итоговой награде с реальным захватом.
@@ -70,11 +66,13 @@ public class RobotBrain : Agent
     private float ballDisturbancePenaltyWeight = 0.05f;
     private float stepPenalty = -0.01f;
     private float actionRatePenaltyWeight = 0.02f;
-    // Отдельный вес именно для рывков сервопривода камеры (не смешан с actionRatePenaltyWeight
-    // газа/руля, чтобы можно было подбирать независимо) — резкие скачки servoInput между тиками
-    // дают дрожание картинки с камеры на реальном роботе.
-    private float servoRatePenaltyWeight = 0.02f;
     private float facingRewardWeight = 0.03f;
+    // Награда за центрирование КОРПУСА (не камеры) на мяче, растёт по мере приближения — камера
+    // вращается на своём сервоприводе независимо от шасси, так что facingRewardWeight выше не
+    // гарантирует, что клешня (жёстко закреплённая на корпусе) реально смотрит на мяч к моменту
+    // захвата. Активна только внутри nearThreshold (см. CalculateRewards) — вдали от мяча
+    // ориентация корпуса не важна и не должна мешать поиску/объезду препятствий.
+    private float bodyFacingRewardWeight = 0.03f;
     private float wallProximityPenaltyWeight = 0.02f;
     private float reversePenaltyWeight = 0.1f;          // штраф за движение задом, пропорционально газу в минус
     private float obstacleCollisionEnterPenalty = -0.3f; // разовый штраф в момент касания стены/препятствия
@@ -109,6 +107,10 @@ public class RobotBrain : Agent
     private float drMoveSpeedMax = 0.8f;
     private float drTurnSpeedMin = 80f;
     private float drTurnSpeedMax = 160f;
+    // База 0.25 м/с — калибровка под софтверный клэмп MAX_LINEAR=0.25 в
+    // gfsx-started/unity_master_team2.py:179 (TrackController.MaxLinearCmd).
+    private float drMaxLinearCmdMin = 0.20f;
+    private float drMaxLinearCmdMax = 0.30f;
     private float drDriveSmoothingMin = 5f;
     private float drDriveSmoothingMax = 30f;
     private float drMotorPwmGainMin = 0.9f;
@@ -121,12 +123,34 @@ public class RobotBrain : Agent
     private float drBallScaleMin = 0.8f;
     private float drBallScaleMax = 1.2f;
     private float drUsNoiseAmplitude = 0.05f;
+    // Дублирует sensor_us_max_distance (VirtualSensors/UltrasonicSensor — единственный физический
+    // владелец этого значения) — читается здесь ТОЛЬКО чтобы перевести dr_us_reliable_range_*
+    // (в метрах, для читаемости конфига) в ту же нормированную 0..1 шкалу, что и USNormalized.
+    private float usMaxDistanceMeters = 5f;
+    // Реальный HC-SR04 (замеры пользователя) надёжно измеряет только в пределах ~2-3м; за этой
+    // границей стабильно репортит константный "потолок" — тот же sensor_us_max_distance (5м), а
+    // не продолжает линейно мерить дальше. Диапазон, а не одно число — граница отказа плавает от
+    // замера к замеру. Сэмплируется раз в эпизод (см. ApplyDomainRandomization()).
+    private float drUsReliableRangeMinMeters = 2.0f;
+    private float drUsReliableRangeMaxMeters = 3.0f;
+    // Изредка (пропущенное эхо) датчик спонтанно репортит тот же "потолок" даже когда истинная
+    // дистанция внутри надёжной зоны — независимая от dr_us_reliable_range_* вероятность на
+    // КАЖДОЕ физическое считывание (~10Гц, см. SampleCurrentSensors()), не на каждый физический тик.
+    private float drUsDropoutSpikeChance = 0.05f;
+    // Сэмплированная на этот эпизод граница надёжной зоны в той же 0..1 шкале, что и USNormalized
+    // (currentUsReliableRangeMeters / usMaxDistanceMeters) — см. ApplyDomainRandomization().
+    private float currentUsReliableRangeNormalized = 1f;
     private float drCamAngleNoiseAmplitude = 0.03f;    // +- к HorizontalAngle (-1..1)
     private float drCamDistanceNoiseAmplitude = 0.07f; // +- к NormalizedDistance (0..1)
     private float drCamHorizontalFovMin = 35f;  // база horizontalFov = 40
     private float drCamHorizontalFovMax = 45f;
     private float drCamVerticalFovMin = 25f;    // база verticalFov = 30
     private float drCamVerticalFovMax = 35f;
+    // Дальность детекции мяча камерой (Domain Randomization) — не то же самое, что нормировка
+    // NormalizedDistance (та фиксирована отдельным sensor_cam_distance_normalization, см.
+    // SimulatedYoloCamera.ApplyEnvironmentParameters()). База maxViewDistance = 2.
+    private float drCamDetectionRangeMin = 1.3f;
+    private float drCamDetectionRangeMax = 2.7f;
     private float drCamTiltMin = -3f;  // град, смещение относительно запечённого в префабе наклона 10°
     private float drCamTiltMax = 3f;
     private float drDropoutAngularSpeedThreshold = 30f; // град/с
@@ -152,18 +176,12 @@ public class RobotBrain : Agent
     // с частотой /sensor/data было бы неточно (см. SampleCurrentSensors()).
     private float drSensorUpdateRateHzMin = 8f;
     private float drSensorUpdateRateHzMax = 12f;
-    // Максимальная скорость поворота сервопривода камеры (Domain Randomization) — на реальном
-    // роботе физический угол серво не поспевает мгновенно за командой: Python-нода ограничивает
-    // движение MAX_CAMERA_STEP=15° за каждое полученное сообщение /cmd_camera_pan (~20Гц в
-    // идеальных условиях сети ⇒ ~300°/с) — см. RotateCameraServo()/appliedServoAngle.
-    private float drCameraMaxStepDegPerSecMin = 250f;
-    private float drCameraMaxStepDegPerSecMax = 350f;
 
     // Оставшееся число шагов симулированной потери мяча из вида YOLO (Burst Dropout).
     private int burstDropoutRemaining;
 
     // FIFO-буфер задержки команд (имитация пинга Wi-Fi/ROS) — см. ApplyDomainRandomization()/
-    // OnActionReceived(). Каждый элемент — [gas, steer, servoInput].
+    // OnActionReceived(). Каждый элемент — [gas, steer].
     private readonly Queue<float[]> actionBuffer = new Queue<float[]>();
     private int currentActionLatency;
 
@@ -215,18 +233,6 @@ public class RobotBrain : Agent
     private float previousDistanceToBall;
     private float previousGas;
     private float previousSteer;
-    private float previousServoInput;
-    private float servoAngle;
-    // "Физический" угол камеры — рэмп-лимитируется к servoAngle (см. RotateCameraServo(),
-    // currentCameraMaxStepDegPerSec), имитируя то, что реальный сервопривод не поспевает мгновенно
-    // за командой (Python-нода ограничивает шаг MAX_CAMERA_STEP за сообщение). obsServoAngle
-    // (наблюдение #9) при этом остаётся построен на КОМАНДНОМ servoAngle, а не на этом значении —
-    // реальный робот не отправляет назад в Unity фактический угол серво (нет такого топика), так
-    // что политика в принципе не может знать о рассинхроне и должна научиться быть устойчивой к
-    // нему; только фактически отрисованный поворот камеры (и то, что видит через него YOLO)
-    // использует appliedServoAngle.
-    private float appliedServoAngle;
-    private float currentCameraMaxStepDegPerSec = float.MaxValue;
     private float lastKnownHorizontalAngle;
     // Зашумлённое чтение камеры за текущий физический тик (Domain Randomization) — сэмплируется
     // один раз в FixedUpdate() и переиспользуется в CollectObservations(), чтобы наблюдение и
@@ -253,13 +259,13 @@ public class RobotBrain : Agent
     private float episodeDistanceRewardSum;
     private float episodeActionPenaltySum;
     private float episodeFacingRewardSum;
+    private float episodeBodyFacingRewardSum;
     private float episodeWallPenaltySum;
     private float episodeReversePenaltySum;
     private float episodeCollisionPenaltySum;
     private float episodeGrabHoldRewardSum;
     private float episodeNearBallSpeedPenaltySum;
     private float episodeBallDisturbancePenaltySum;
-    private float episodeServoRatePenaltySum;
 
     // Число шагов подряд, в течение которых клешня непрерывно удерживает мяч — обнуляется, как
     // только gripper.IsHoldingBall становится false. См. grabHoldRequiredTicks в CalculateRewards().
@@ -281,6 +287,10 @@ public class RobotBrain : Agent
         // владеющего ими робота.
         LoadEnvironmentParameters();
         sensors.ApplyEnvironmentParameters();
+        if (yoloCamera != null)
+        {
+            yoloCamera.ApplyEnvironmentParameters();
+        }
 
         diagLogger = GetComponent<DiagnosticLogger>();
         if (diagLogger != null)
@@ -441,7 +451,17 @@ public class RobotBrain : Agent
         // своей частотой (см. поле drSensorUpdateRateHzMin/Max).
         if (Time.time >= nextSensorRefreshTime)
         {
-            cachedUsNormalized = sensors.USNormalized;
+            // Ограниченная надёжная зона + спонтанные скачки в потолок (Domain Randomization,
+            // калибровано по реальным замерам HC-SR04 на роботе: адекватно работает в ~2-3м, дальше
+            // стабильно репортит потолок 5м, и изредка репортит тот же потолок даже вблизи —
+            // пропущенное эхо). Применяется ТОЛЬКО к тому, что видит сеть (delayedSensors через
+            // этот кэш) — CalculateRewards()/wallPenalty читает sensors.USNormalized напрямую,
+            // без этой деградации, т.к. это ground-truth физическое состояние мира, а не то, что
+            // реально способна измерить политика.
+            float rawUs = sensors.USNormalized;
+            bool beyondReliableRange = rawUs > currentUsReliableRangeNormalized;
+            bool spuriousDropoutSpike = domainRandomizationEnabled && Random.value < drUsDropoutSpikeChance;
+            cachedUsNormalized = (beyondReliableRange || spuriousDropoutSpike) ? 1f : rawUs;
             cachedLeftIr = sensors.LeftIRObstacle;
             cachedRightIr = sensors.RightIRObstacle;
             cachedGripperIr = sensors.GripperHasBall;
@@ -521,9 +541,6 @@ public class RobotBrain : Agent
     {
         var envParams = Academy.Instance.EnvironmentParameters;
 
-        servoRotationSpeed = envParams.GetWithDefault("servo_rotation_speed", servoRotationSpeed);
-        servoMaxAngle = envParams.GetWithDefault("servo_max_angle", servoMaxAngle);
-
         diagLoggingEnabled = envParams.GetWithDefault("diag_logging_enabled", diagLoggingEnabled ? 1f : 0f) > 0.5f;
         debugLogging = envParams.GetWithDefault("debug_logging_enabled", debugLogging ? 1f : 0f) > 0.5f;
 
@@ -535,8 +552,8 @@ public class RobotBrain : Agent
         ballDisturbancePenaltyWeight = envParams.GetWithDefault("reward_ball_disturbance_penalty_weight", ballDisturbancePenaltyWeight);
         stepPenalty = envParams.GetWithDefault("reward_step_penalty", stepPenalty);
         actionRatePenaltyWeight = envParams.GetWithDefault("reward_action_rate_penalty_weight", actionRatePenaltyWeight);
-        servoRatePenaltyWeight = envParams.GetWithDefault("reward_servo_rate_penalty_weight", servoRatePenaltyWeight);
         facingRewardWeight = envParams.GetWithDefault("reward_facing_weight", facingRewardWeight);
+        bodyFacingRewardWeight = envParams.GetWithDefault("reward_body_facing_weight", bodyFacingRewardWeight);
         wallProximityPenaltyWeight = envParams.GetWithDefault("reward_wall_proximity_penalty_weight", wallProximityPenaltyWeight);
         reversePenaltyWeight = envParams.GetWithDefault("reward_reverse_penalty_weight", reversePenaltyWeight);
         obstacleCollisionEnterPenalty = envParams.GetWithDefault("reward_obstacle_collision_enter_penalty", obstacleCollisionEnterPenalty);
@@ -561,6 +578,8 @@ public class RobotBrain : Agent
         drMoveSpeedMax = envParams.GetWithDefault("dr_move_speed_max", drMoveSpeedMax);
         drTurnSpeedMin = envParams.GetWithDefault("dr_turn_speed_min", drTurnSpeedMin);
         drTurnSpeedMax = envParams.GetWithDefault("dr_turn_speed_max", drTurnSpeedMax);
+        drMaxLinearCmdMin = envParams.GetWithDefault("dr_max_linear_cmd_min", drMaxLinearCmdMin);
+        drMaxLinearCmdMax = envParams.GetWithDefault("dr_max_linear_cmd_max", drMaxLinearCmdMax);
         drDriveSmoothingMin = envParams.GetWithDefault("dr_drive_smoothing_min", drDriveSmoothingMin);
         drDriveSmoothingMax = envParams.GetWithDefault("dr_drive_smoothing_max", drDriveSmoothingMax);
         drMotorPwmGainMin = envParams.GetWithDefault("dr_motor_pwm_gain_min", drMotorPwmGainMin);
@@ -573,12 +592,18 @@ public class RobotBrain : Agent
         drBallScaleMin = envParams.GetWithDefault("dr_ball_scale_min", drBallScaleMin);
         drBallScaleMax = envParams.GetWithDefault("dr_ball_scale_max", drBallScaleMax);
         drUsNoiseAmplitude = envParams.GetWithDefault("dr_us_noise_amplitude", drUsNoiseAmplitude);
+        usMaxDistanceMeters = envParams.GetWithDefault("sensor_us_max_distance", usMaxDistanceMeters);
+        drUsReliableRangeMinMeters = envParams.GetWithDefault("dr_us_reliable_range_min", drUsReliableRangeMinMeters);
+        drUsReliableRangeMaxMeters = envParams.GetWithDefault("dr_us_reliable_range_max", drUsReliableRangeMaxMeters);
+        drUsDropoutSpikeChance = envParams.GetWithDefault("dr_us_dropout_spike_chance", drUsDropoutSpikeChance);
         drCamAngleNoiseAmplitude = envParams.GetWithDefault("dr_cam_angle_noise_amplitude", drCamAngleNoiseAmplitude);
         drCamDistanceNoiseAmplitude = envParams.GetWithDefault("dr_cam_distance_noise_amplitude", drCamDistanceNoiseAmplitude);
         drCamHorizontalFovMin = envParams.GetWithDefault("dr_cam_horizontal_fov_min", drCamHorizontalFovMin);
         drCamHorizontalFovMax = envParams.GetWithDefault("dr_cam_horizontal_fov_max", drCamHorizontalFovMax);
         drCamVerticalFovMin = envParams.GetWithDefault("dr_cam_vertical_fov_min", drCamVerticalFovMin);
         drCamVerticalFovMax = envParams.GetWithDefault("dr_cam_vertical_fov_max", drCamVerticalFovMax);
+        drCamDetectionRangeMin = envParams.GetWithDefault("dr_cam_detection_range_min", drCamDetectionRangeMin);
+        drCamDetectionRangeMax = envParams.GetWithDefault("dr_cam_detection_range_max", drCamDetectionRangeMax);
         drCamTiltMin = envParams.GetWithDefault("dr_cam_tilt_min", drCamTiltMin);
         drCamTiltMax = envParams.GetWithDefault("dr_cam_tilt_max", drCamTiltMax);
         drDropoutAngularSpeedThreshold = envParams.GetWithDefault("dr_dropout_angular_speed_threshold", drDropoutAngularSpeedThreshold);
@@ -591,8 +616,6 @@ public class RobotBrain : Agent
         drObservationLatencyMaxSteps = Mathf.RoundToInt(envParams.GetWithDefault("dr_observation_latency_max_steps", drObservationLatencyMaxSteps));
         drSensorUpdateRateHzMin = envParams.GetWithDefault("dr_sensor_update_rate_hz_min", drSensorUpdateRateHzMin);
         drSensorUpdateRateHzMax = envParams.GetWithDefault("dr_sensor_update_rate_hz_max", drSensorUpdateRateHzMax);
-        drCameraMaxStepDegPerSecMin = envParams.GetWithDefault("dr_camera_max_step_deg_per_sec_min", drCameraMaxStepDegPerSecMin);
-        drCameraMaxStepDegPerSecMax = envParams.GetWithDefault("dr_camera_max_step_deg_per_sec_max", drCameraMaxStepDegPerSecMax);
     }
 
     /// <summary>
@@ -630,6 +653,7 @@ public class RobotBrain : Agent
             : GameObject.FindGameObjectWithTag(ballTag);
     }
 
+
     private static GameObject FindTaggedInHierarchy(Transform root, string tag)
     {
         foreach (Transform candidate in root.GetComponentsInChildren<Transform>(true))
@@ -645,10 +669,16 @@ public class RobotBrain : Agent
 
     public override void OnEpisodeBegin()
     {
+        // Перечитываем environment parameters на каждый эпизод, а не только в Initialize() —
+        // иначе ML-Agents curriculum (Adaptive Domain Randomization, см. training_config.yaml)
+        // никогда бы не подхватился: EnvironmentParametersChannel хранит текущее значение по
+        // каждому ключу, а lesson-переходы трейнера меняют его в фоне между эпизодами. Дешёвая
+        // операция (пара сотен словарных чтений), можно звать безусловно каждый эпизод.
+        LoadEnvironmentParameters();
+
         // Сначала безусловно отпускаем мяч из клешни (если эпизод закончился с захваченным
         // мячом) — иначе GripperController.FixedUpdate продолжит "тащить" его в HoldPoint
         // поверх любой позиции, которую мы ниже назначим.
-        gripper.SetGripCommand(0);
         gripper.ForceRelease();
         trackController.ResetMotors();
 
@@ -680,8 +710,10 @@ public class RobotBrain : Agent
         rb.angularVelocity = Vector3.zero;
         transform.SetPositionAndRotation(episodeStartPosition, episodeStartRotation);
 
-        servoAngle = 0f;
-        appliedServoAngle = 0f;
+        // Камера зафиксирована — серва не поворачивается вообще (нет соответствующего действия у
+        // сети, см. OnActionReceived()), поэтому здесь просто безусловно возвращаем её к базовой
+        // ориентации на случай, если что-то физически сдвинуло Transform (например, при ручном
+        // тестировании через Heuristic() в предыдущем прогоне).
         if (cameraServo != null)
         {
             cameraServo.localRotation = cameraServoBaseRotation;
@@ -695,7 +727,6 @@ public class RobotBrain : Agent
 
         previousGas = 0f;
         previousSteer = 0f;
-        previousServoInput = 0f;
         lastKnownHorizontalAngle = 0f;
         noisyCamAngle = 0f;
         noisyCamDistance = 1f;
@@ -714,13 +745,13 @@ public class RobotBrain : Agent
         episodeDistanceRewardSum = 0f;
         episodeActionPenaltySum = 0f;
         episodeFacingRewardSum = 0f;
+        episodeBodyFacingRewardSum = 0f;
         episodeWallPenaltySum = 0f;
         episodeReversePenaltySum = 0f;
         episodeCollisionPenaltySum = 0f;
         episodeGrabHoldRewardSum = 0f;
         episodeNearBallSpeedPenaltySum = 0f;
         episodeBallDisturbancePenaltySum = 0f;
-        episodeServoRatePenaltySum = 0f;
         grabHoldTicks = 0;
     }
 
@@ -742,6 +773,17 @@ public class RobotBrain : Agent
         // Sense() на каждом считывании (см. VirtualSensors.SetIrThresholdAsymmetry()).
         sensors.SetIrThresholdAsymmetry(domainRandomizationEnabled ? drIrThresholdAsymmetry : 0f);
 
+        // Граница надёжной зоны УЗ — структурное ограничение реального датчика (как FOV камеры),
+        // а не шум, поэтому применяется даже при выключенном DR (с номинальным значением —
+        // серединой эмпирически замеренного диапазона, а не полным disable). DR лишь добавляет
+        // разброс вокруг него. Спонтанные скачки в потолок (drUsDropoutSpikeChance, ниже) — это
+        // именно шум и, как остальной шум в этом методе, при выключенном DR не применяется вообще
+        // (см. usNoise в CollectObservations()).
+        float reliableRangeMeters = domainRandomizationEnabled
+            ? Random.Range(drUsReliableRangeMinMeters, drUsReliableRangeMaxMeters)
+            : (drUsReliableRangeMinMeters + drUsReliableRangeMaxMeters) / 2f;
+        currentUsReliableRangeNormalized = Mathf.Clamp01(reliableRangeMeters / Mathf.Max(0.01f, usMaxDistanceMeters));
+
         if (!domainRandomizationEnabled)
         {
             currentActionLatency = 0;
@@ -749,17 +791,15 @@ public class RobotBrain : Agent
             currentObservationLatencyTicks = 0;
             observationBuffer.Clear();
             // При выключенном DR — без искусственной частоты обновления сенсоров (свежее значение
-            // каждый тик, currentSensorUpdatePeriodSeconds=0) и без искусственного отставания
-            // камеры (currentCameraMaxStepDegPerSec=float.MaxValue ⇒ appliedServoAngle мгновенно
-            // догоняет servoAngle через MoveTowards).
+            // каждый тик, currentSensorUpdatePeriodSeconds=0).
             currentSensorUpdatePeriodSeconds = 0f;
-            currentCameraMaxStepDegPerSec = float.MaxValue;
             // Намеренно НЕ сбрасываем здесь LeftPwmGain/RightPwmGain, yoloCamera.HorizontalFov/
-            // VerticalFov/VerticalTiltOffsetDegrees: domainRandomizationEnabled читается один раз в
-            // LoadEnvironmentParameters() (Initialize()) и не меняется в течение жизни агента —
-            // если DR выключен, эти свойства НИКОГДА не отклоняются от инженерных/префабных
-            // значений по умолчанию (gain=1, FOV=40°/30°, смещение наклона=0), заданных в
-            // TrackController/SimulatedYoloCamera, так что явный сброс здесь был бы мёртвым кодом.
+            // VerticalFov/VerticalTiltOffsetDegrees/MaxViewDistance: domainRandomizationEnabled
+            // читается один раз в LoadEnvironmentParameters() (Initialize()) и не меняется в течение
+            // жизни агента — если DR выключен, эти свойства НИКОГДА не отклоняются от инженерных/
+            // префабных значений по умолчанию (gain=1, FOV=40°/30°, смещение наклона=0, дальность
+            // детекции=2м), заданных в TrackController/SimulatedYoloCamera, так что явный сброс
+            // здесь был бы мёртвым кодом.
             return;
         }
 
@@ -768,6 +808,7 @@ public class RobotBrain : Agent
         rb.mass = Random.Range(drRobotMassMin, drRobotMassMax);
         trackController.MoveSpeed = Random.Range(drMoveSpeedMin, drMoveSpeedMax);
         trackController.TurnSpeed = Random.Range(drTurnSpeedMin, drTurnSpeedMax);
+        trackController.MaxLinearCmd = Random.Range(drMaxLinearCmdMin, drMaxLinearCmdMax);
         trackController.Smoothing = Random.Range(drDriveSmoothingMin, drDriveSmoothingMax);
 
         // Асимметрия моторов: независимый коэффициент усиления ШИМ каждого борта — на реальном
@@ -796,6 +837,12 @@ public class RobotBrain : Agent
             yoloCamera.HorizontalFov = Random.Range(drCamHorizontalFovMin, drCamHorizontalFovMax);
             yoloCamera.VerticalFov = Random.Range(drCamVerticalFovMin, drCamVerticalFovMax);
             yoloCamera.VerticalTiltOffsetDegrees = Random.Range(drCamTiltMin, drCamTiltMax);
+            // Дальность детекции — отдельная ось DR от FOV/наклона: имитирует разброс надёжности
+            // YOLO (освещение/контраст/порог уверенности), а не геометрию объектива. НЕ влияет на
+            // NormalizedDistance — тот считается через фиксированный distanceNormalizationReference
+            // (см. SimulatedYoloCamera), иначе одно и то же нормированное значение значило бы разную
+            // физическую дистанцию от эпизода к эпизоду.
+            yoloCamera.MaxViewDistance = Random.Range(drCamDetectionRangeMin, drCamDetectionRangeMax);
         }
 
         // Масса и масштаб мяча — относительно базовых значений, снятых один раз в Initialize().
@@ -821,7 +868,7 @@ public class RobotBrain : Agent
         actionBuffer.Clear();
         for (int i = 0; i < currentActionLatency; i++)
         {
-            actionBuffer.Enqueue(new float[] { 0f, 0f, 0f });
+            actionBuffer.Enqueue(new float[] { 0f, 0f });
         }
 
         // Буфер задержки ВХОДЯЩИХ сенсорных данных — шаги здесь считаются точно так же, как в
@@ -840,11 +887,10 @@ public class RobotBrain : Agent
         }
         delayedSensors = neutralSnapshot;
 
-        // Частота обновления УЗ/ИК/клешни и скорость поворота камеры — сэмплируются один раз за
-        // эпизод (см. комментарии у полей). nextSensorRefreshTime уже сброшен в OnEpisodeBegin() —
-        // первый же тик после этого возьмёт свежее (уже пост-телепортационное) показание.
+        // Частота обновления УЗ/ИК/клешни — сэмплируется один раз за эпизод (см. комментарий у
+        // поля). nextSensorRefreshTime уже сброшен в OnEpisodeBegin() — первый же тик после этого
+        // возьмёт свежее (уже пост-телепортационное) показание.
         currentSensorUpdatePeriodSeconds = 1f / Random.Range(drSensorUpdateRateHzMin, drSensorUpdateRateHzMax);
-        currentCameraMaxStepDegPerSec = Random.Range(drCameraMaxStepDegPerSecMin, drCameraMaxStepDegPerSecMax);
     }
 
     public override void CollectObservations(VectorSensor sensor)
@@ -855,12 +901,12 @@ public class RobotBrain : Agent
         float usNoise = domainRandomizationEnabled ? Random.Range(-drUsNoiseAmplitude, drUsNoiseAmplitude) : 0f;
         float obsUS = Mathf.Clamp01(delayedSensors.usNormalized + usNoise); // 1. УЗ-дальномер (с шумом)
 
-        // 14. СКОРОСТЬ СБЛИЖЕНИЯ С ПРЕПЯТСТВИЕМ (ΔUS). EMA-сглаживание перед дифференцированием —
+        // 13. СКОРОСТЬ СБЛИЖЕНИЯ С ПРЕПЯТСТВИЕМ (ΔUS). EMA-сглаживание перед дифференцированием —
         // сырая 1-шаговая разница УЗ утроила бы шум от dr_us_noise_amplitude. Знак: положительное
         // значение = дистанция сокращается (опасность), отрицательное = удаляемся.
         previousSmoothedUsDistance = smoothedUsDistance;
         smoothedUsDistance = Mathf.Lerp(smoothedUsDistance, obsUS, UsSmoothingAlpha);
-        float obsUsClosingRate = Mathf.Clamp(previousSmoothedUsDistance - smoothedUsDistance, -1f, 1f); // 14. Скорость сближения с препятствием
+        float obsUsClosingRate = Mathf.Clamp(previousSmoothedUsDistance - smoothedUsDistance, -1f, 1f); // 13. Скорость сближения с препятствием
 
         float obsLeftIR = delayedSensors.leftIr ? 1f : 0f;                // 2. Левый ИК
         float obsRightIR = delayedSensors.rightIr ? 1f : 0f;              // 3. Правый ИК
@@ -888,22 +934,22 @@ public class RobotBrain : Agent
         float obsCamDistance = ballVisible ? noisyCamDistance : 1f; // 6. Расстояние до мяча по камере (с шумом)
         float obsLastKnownAngle = lastKnownHorizontalAngle;               // 7. Последнее известное направление
         float obsBallVisible = ballVisible ? 1f : 0f;                     // 8. Флаг видимости мяча
-        float obsServoAngle = servoAngle / servoMaxAngle;                 // 9. Поворот сервопривода камеры
-        float obsHasBall = gripper.IsHoldingBall ? 1f : 0f;               // 10. Статус захвата мяча
+        float obsHasBall = gripper.IsHoldingBall ? 1f : 0f;               // 9. Статус захвата мяча
 
-        // 11-12. Последняя применённая команда газа/руля (proprioceptive) — робот всегда знает,
+        // 10-11. Последняя применённая команда газа/руля (proprioceptive) — робот всегда знает,
         // что сам скомандовал, в отличие от абсолютной позиции/heading/скорости, которые
-        // физически нечем измерить (нет GPS/IMU/энкодеров на реальном роботе).
-        float obsLastGas = previousGas;                                   // 11. Последняя команда газа
-        float obsLastSteer = previousSteer;                               // 12. Последняя команда руля
+        // физически нечем измерить (нет GPS/IMU/энкодеров на реальном роботе). Команды серву среди
+        // действий больше нет вообще — камера зафиксирована, см. OnEpisodeBegin()/OnActionReceived().
+        float obsLastGas = previousGas;                                   // 10. Последняя команда газа
+        float obsLastSteer = previousSteer;                               // 11. Последняя команда руля
 
-        float obsTimeSinceLastSeen = timeSinceLastSeen;                   // 13. Время с последней детекции
+        float obsTimeSinceLastSeen = timeSinceLastSeen;                   // 12. Время с последней детекции
 
-        // 15. НАКОПЛЕННЫЙ УГОЛ ПОИСКА — сколько градусов робот повернул с момента, когда в
+        // 14. НАКОПЛЕННЫЙ УГОЛ ПОИСКА — сколько градусов робот повернул с момента, когда в
         // последний раз реально видел мяч (см. Update(), обнуляется по сырой yoloCamera.BallVisible,
         // копится по trackController.AngularSpeedDeg — это proprioceptive, а не ground-truth heading).
         // Помогает не крутиться по кругу в одном секторе при поиске.
-        float obsSearchHeading = searchHeadingAccum / 180f; // 15. Поисковый угол, -1..1
+        float obsSearchHeading = searchHeadingAccum / 180f; // 14. Поисковый угол, -1..1
 
         sensor.AddObservation(obsUS);
         sensor.AddObservation(obsLeftIR);
@@ -913,7 +959,6 @@ public class RobotBrain : Agent
         sensor.AddObservation(obsCamDistance);
         sensor.AddObservation(obsLastKnownAngle);
         sensor.AddObservation(obsBallVisible);
-        sensor.AddObservation(obsServoAngle);
         sensor.AddObservation(obsHasBall);
         sensor.AddObservation(obsLastGas);
         sensor.AddObservation(obsLastSteer);
@@ -929,7 +974,7 @@ public class RobotBrain : Agent
         logBallDist = obsCamDistance;
         logLastKnownAngle = obsLastKnownAngle;
         logBallSeen = obsBallVisible >= 0.5f;
-        logCamYaw = obsServoAngle;
+        logCamYaw = 0f; // телеметрия угла камеры — камера зафиксирована и никогда не поворачивается, всегда 0 (см. OnEpisodeBegin())
         logHasBall = obsHasBall >= 0.5f;
         logLastGas = obsLastGas;
         logLastSteer = obsLastSteer;
@@ -948,13 +993,13 @@ public class RobotBrain : Agent
                 " CamDist=" + obsCamDistance.ToString("F2") +
                 " LastAngle=" + obsLastKnownAngle.ToString("F2") +
                 " Visible=" + obsBallVisible +
-                " ServoAngle=" + obsServoAngle.ToString("F2") +
                 " HasBall=" + obsHasBall +
                 " LastGas=" + obsLastGas.ToString("F2") +
                 " LastSteer=" + obsLastSteer.ToString("F2") +
                 " TimeSinceSeen=" + obsTimeSinceLastSeen.ToString("F2") +
                 " ClosingRate=" + obsUsClosingRate.ToString("F2") +
-                " SearchHeading=" + obsSearchHeading.ToString("F2"));
+                " SearchHeading=" + obsSearchHeading.ToString("F2") +
+                " CamYaw(telemetry)=" + logCamYaw.ToString("F2"));
         }
     }
 
@@ -962,9 +1007,8 @@ public class RobotBrain : Agent
     {
         float rawGas = Mathf.Clamp(actions.ContinuousActions[0], -1f, 1f);
         float rawSteer = Mathf.Clamp(actions.ContinuousActions[1], -1f, 1f);
-        float rawServoInput = Mathf.Clamp(actions.ContinuousActions[2], -1f, 1f);
 
-        float gas, steer, servoInput;
+        float gas, steer;
 
         // ОЧЕРЕДЬ ЗАДЕРЖКИ КОМАНД (Latency Queue, Domain Randomization). Команда скорости идёт по
         // Wi-Fi/ROS до робота с пингом ~40..150мс — пропускаем свежее действие через FIFO-буфер и
@@ -972,30 +1016,28 @@ public class RobotBrain : Agent
         // научился подруливать плавно, а не вилять зигзагами из-за опоздания.
         if (currentActionLatency > 0)
         {
-            actionBuffer.Enqueue(new float[] { rawGas, rawSteer, rawServoInput });
+            actionBuffer.Enqueue(new float[] { rawGas, rawSteer });
             float[] delayed = actionBuffer.Dequeue();
             gas = delayed[0];
             steer = delayed[1];
-            servoInput = delayed[2];
         }
         else
         {
             gas = rawGas;
             steer = rawSteer;
-            servoInput = rawServoInput;
         }
 
         trackController.SetInputs(gas, steer);
-        RotateCameraServo(servoInput);
 
-        int gripCommand = actions.DiscreteActions[0]; // 0 стоять, 1 закрыть, 2 открыть
-        gripper.SetGripCommand(gripCommand);
+        // Захват мяча больше не решение политики — GripperController сам закрывает клешню по ИК
+        // в клешне (см. GripperController.FixedUpdate), в точности как независимый ROS-узел
+        // unity_gripper_ir_team2.py делает на реальном роботе. Камера серво тоже больше не
+        // управляется политикой — зафиксирована (см. OnEpisodeBegin()).
 
-        CalculateRewards(gas, steer, servoInput);
+        CalculateRewards(gas, steer);
 
         previousGas = gas;
         previousSteer = steer;
-        previousServoInput = servoInput;
 
         if (diagLogger != null)
         {
@@ -1005,7 +1047,7 @@ public class RobotBrain : Agent
                 logBallAngle, logBallDist, logLastKnownAngle, logBallSeen,
                 logCamYaw, logHasBall,
                 logLastGas, logLastSteer, logTimeSinceLastSeen, logUsClosingRate, logSearchHeading,
-                gas, steer, servoInput, gripCommand,
+                gas, steer,
                 GetDistanceToBall(), grabHoldTicks,
                 transform.position.x - episodeStartPosition.x, transform.position.z - episodeStartPosition.z,
                 transform.eulerAngles.y / 360f, rb.linearVelocity.magnitude);
@@ -1015,12 +1057,9 @@ public class RobotBrain : Agent
     public override void Heuristic(in ActionBuffers actionsOut)
     {
         var continuousActions = actionsOut.ContinuousActions;
-        var discreteActions = actionsOut.DiscreteActions;
 
         float gas = 0f;
         float steer = 0f;
-        float servo = 0f;
-        int grip = 0;
 
         if (Keyboard.current != null)
         {
@@ -1028,42 +1067,13 @@ public class RobotBrain : Agent
             if (Keyboard.current.sKey.isPressed) gas -= 1f;
             if (Keyboard.current.dKey.isPressed) steer += 1f;
             if (Keyboard.current.aKey.isPressed) steer -= 1f;
-            if (Keyboard.current.eKey.isPressed) servo += 1f;
-            if (Keyboard.current.qKey.isPressed) servo -= 1f;
-
-            if (Keyboard.current.spaceKey.isPressed) grip = 1;
-            else if (Keyboard.current.leftShiftKey.isPressed) grip = 2;
         }
 
         continuousActions[0] = gas;
         continuousActions[1] = steer;
-        continuousActions[2] = servo;
-        discreteActions[0] = grip;
     }
 
-    private void RotateCameraServo(float input)
-    {
-        if (cameraServo == null)
-        {
-            return;
-        }
-
-        servoAngle = Mathf.Clamp(servoAngle + input * servoRotationSpeed * Time.fixedDeltaTime, -servoMaxAngle, servoMaxAngle);
-
-        // Физический угол камеры рэмп-лимитируется к командному servoAngle (Domain Randomization,
-        // currentCameraMaxStepDegPerSec) — имитирует реальный сервопривод, который не поспевает
-        // мгновенно за командой (см. комментарий у appliedServoAngle). obsServoAngle (наблюдение #9,
-        // см. CollectObservations()) по-прежнему строится на servoAngle (командном), НЕ на этом —
-        // реальный робот не шлёт назад фактический угол серво.
-        appliedServoAngle = Mathf.MoveTowards(
-            appliedServoAngle, servoAngle, currentCameraMaxStepDegPerSec * Time.fixedDeltaTime);
-
-        // Поворот применяется ОТНОСИТЕЛЬНО исходной ориентации (cameraServoBaseRotation),
-        // а не заменяет её — иначе камера "прыгает" в identity-поворот кривой родительской кости.
-        cameraServo.localRotation = cameraServoBaseRotation * Quaternion.Euler(0f, appliedServoAngle, 0f);
-    }
-
-    private void CalculateRewards(float gas, float steer, float servoInput)
+    private void CalculateRewards(float gas, float steer)
     {
         // 0. Небольшой штраф за каждый шаг — побуждает не тянуть время и действовать быстрее.
         AddReward(stepPenalty);
@@ -1112,15 +1122,7 @@ public class RobotBrain : Agent
         AddReward(actionPenalty);
         episodeActionPenaltySum += actionPenalty;
 
-        // 5. Штраф за резкие скачки сервопривода камеры между тиками — без него сеть может дёргать
-        // servoInput туда-сюда (например, гоняясь за мячом при потере видимости), из-за чего
-        // картинка с камеры на реальном роботе дрожит.
-        float servoRate = Mathf.Abs(servoInput - previousServoInput);
-        float servoRatePenalty = -servoRate * servoRatePenaltyWeight;
-        AddReward(servoRatePenalty);
-        episodeServoRatePenaltySum += servoRatePenalty;
-
-        // 6. Бонус за центрирование на мяче в кадре. Намеренно ground-truth (yoloCamera.BallVisible/
+        // 5. Бонус за центрирование на мяче в кадре. Намеренно ground-truth (yoloCamera.BallVisible/
         // HorizontalAngle напрямую, а не logBallSeen/logBallAngle из (задержанного/dropout-нутого)
         // наблюдения): Domain Randomization имитирует задержку/шум только на входе в сеть и на
         // выходе из неё (actuator latency), а reward оценивает реальный результат в истинном
@@ -1136,21 +1138,46 @@ public class RobotBrain : Agent
             episodeFacingRewardSum += facingReward;
         }
 
-        // 7. Штраф за критическое сближение со стенами. УЗ-дальномер физически закреплён на
-        // сервоприводе камеры (см. CenterPoint в Arena.prefab) и поворачивается вместе с ней,
-        // догоняя мяч, — то есть его луч не всегда смотрит по курсу движения корпуса. Взвешиваем
-        // вклад УЗ-показания косинусом текущего угла сервопривода: чем сильнее камера отвёрнута
-        // от курса, тем меньше её "стена" относится к тому, что реально впереди по ходу робота.
-        // ИК-датчики жёстко закреплены на корпусе и такой поправки не требуют.
-        // Ground-truth (sensors.* напрямую, а не delayedSensors/log*) по той же причине, что и
-        // facingReward выше — см. комментарий там.
-        float usForwardAlignment = Mathf.Max(0f, Mathf.Cos(servoAngle * Mathf.Deg2Rad));
-        float wallPressure = (sensors.LeftIRObstacle ? 1f : 0f) + (sensors.RightIRObstacle ? 1f : 0f) + (1f - sensors.USNormalized) * usForwardAlignment;
+        // 5b. Бонус за центрирование КОРПУСА (не камеры) на мяче — только на подъезде
+        // (внутри nearThreshold, тот же порог, что и у nearBallSpeedPenalty выше). Камера
+        // вращается на собственном сервоприводе независимо от шасси, так что facingReward выше
+        // не гарантирует, что клешня (жёстко закреплённая на корпусе) на самом деле смотрит на
+        // мяч к моменту захвата — этот терм явно поощряет разворот корпуса, а не только камеры.
+        // Ground-truth (transform.forward/targetBall.position) — по той же причине, что и
+        // facingReward/wallPenalty (см. комментарий у facingReward).
+        float bodyFacingReward = 0f;
+        if (targetBall != null && currentDistance < nearThreshold)
+        {
+            Vector3 toBall = targetBall.position - transform.position;
+            toBall.y = 0f;
+            if (toBall.sqrMagnitude > 0.0001f)
+            {
+                // Сплющиваем forward в горизонталь так же, как toBall — иначе крен/тангаж корпуса
+                // (наезд на бортик препятствия, физический джиттер) подмешивается в Vector3.Angle
+                // как паразитная ошибка, не имеющая отношения к развороту по курсу (yaw).
+                Vector3 flatForward = transform.forward;
+                flatForward.y = 0f;
+                float bodyAngleError = Vector3.Angle(flatForward.normalized, toBall.normalized) / 180f; // 0..1
+                float approachFactor = 1f - Mathf.Clamp01(currentDistance / nearThreshold);
+                bodyFacingReward = (1f - bodyAngleError) * approachFactor * bodyFacingRewardWeight;
+                AddReward(bodyFacingReward);
+                episodeBodyFacingRewardSum += bodyFacingReward;
+            }
+        }
+
+        // 6. Штраф за критическое сближение со стенами. УЗ-дальномер закреплён на том же
+        // сервоприводе, что и камера (см. CenterPoint в Arena.prefab) — но с тех пор как серва
+        // зафиксирована и никогда не поворачивается (см. OnEpisodeBegin()), луч УЗ всегда смотрит
+        // строго по курсу корпуса, и поправка на угол сервы больше не нужна (раньше — умножение на
+        // cos(servoAngle)). ИК-датчики жёстко закреплены на корпусе и такой поправки никогда не
+        // требовали. Ground-truth (sensors.* напрямую, а не delayedSensors/log*) по той же причине,
+        // что и facingReward выше — см. комментарий там.
+        float wallPressure = (sensors.LeftIRObstacle ? 1f : 0f) + (sensors.RightIRObstacle ? 1f : 0f) + (1f - sensors.USNormalized);
         float wallPenalty = -wallPressure * wallProximityPenaltyWeight;
         AddReward(wallPenalty);
         episodeWallPenaltySum += wallPenalty;
 
-        // 8. Небольшой штраф за движение задом — пропорционален газу в минус, лёгкий подруливающий
+        // 7. Небольшой штраф за движение задом — пропорционален газу в минус, лёгкий подруливающий
         // задний ход почти не наказывается, а постоянная езда задом — заметно.
         float reverseAmount = Mathf.Max(0f, -gas);
         float reversePenalty = -reverseAmount * reversePenaltyWeight;
@@ -1158,7 +1185,7 @@ public class RobotBrain : Agent
         episodeReversePenaltySum += reversePenalty;
 
         float stepReward = stepPenalty + distanceReward + nearBallSpeedPenalty + ballDisturbancePenalty +
-            actionPenalty + servoRatePenalty + facingReward + wallPenalty + reversePenalty;
+            actionPenalty + facingReward + bodyFacingReward + wallPenalty + reversePenalty;
 
         if (debugLogging)
         {
@@ -1168,15 +1195,15 @@ public class RobotBrain : Agent
                 " nearBallSpeed=" + nearBallSpeedPenalty.ToString("F4") +
                 " ballDisturbance=" + ballDisturbancePenalty.ToString("F4") +
                 " actionPenalty=" + actionPenalty.ToString("F4") +
-                " servoRate=" + servoRatePenalty.ToString("F4") +
                 " facing=" + facingReward.ToString("F4") +
+                " bodyFacing=" + bodyFacingReward.ToString("F4") +
                 " wall=" + wallPenalty.ToString("F4") +
                 " reverse=" + reversePenalty.ToString("F4") +
                 " total=" + stepReward.ToString("F4") +
                 " cumulative=" + GetCumulativeReward().ToString("F4"));
         }
 
-        // 9. Терминальные условия. Удержание мяча засчитывается не мгновенно при первом касании
+        // 8. Терминальные условия. Удержание мяча засчитывается не мгновенно при первом касании
         // клешни (иначе случайное касание/отскок в захвате давал бы терминальный успех) — только
         // после grabHoldRequiredTicks шагов ПОДРЯД непрерывного удержания. Пока порог не достигнут,
         // каждый такой шаг даёт небольшую grabHoldTickReward, поощряя не разжимать клешню раньше
@@ -1277,8 +1304,8 @@ public class RobotBrain : Agent
         stats.Add("Robot/Reward/NearBallSpeed", episodeNearBallSpeedPenaltySum, StatAggregationMethod.Average);
         stats.Add("Robot/Reward/BallDisturbance", episodeBallDisturbancePenaltySum, StatAggregationMethod.Average);
         stats.Add("Robot/Reward/ActionPenalty", episodeActionPenaltySum, StatAggregationMethod.Average);
-        stats.Add("Robot/Reward/ServoRate", episodeServoRatePenaltySum, StatAggregationMethod.Average);
         stats.Add("Robot/Reward/Facing", episodeFacingRewardSum, StatAggregationMethod.Average);
+        stats.Add("Robot/Reward/BodyFacing", episodeBodyFacingRewardSum, StatAggregationMethod.Average);
         stats.Add("Robot/Reward/WallProximity", episodeWallPenaltySum, StatAggregationMethod.Average);
         stats.Add("Robot/Reward/Reverse", episodeReversePenaltySum, StatAggregationMethod.Average);
         stats.Add("Robot/Reward/Collision", episodeCollisionPenaltySum, StatAggregationMethod.Average);

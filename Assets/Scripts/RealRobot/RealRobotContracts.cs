@@ -22,18 +22,21 @@ namespace YandexCamp.Robotics.RealRobot
     {
         [Range(-1f, 1f)] public float throttle;
         [Range(-1f, 1f)] public float steering;
-        [Range(-1f, 1f)] public float cameraVelocity;
+        // Абсолютный целевой угол камеры (-1..1), а не скорость поворота — источник (политика или
+        // клавиатура) сам решает, куда навести камеру на этом шаге, вместо накопления угла через
+        // интеграцию рейта. См. RealRobotRosGateway.Update()/RealRobotKeyboardController.
+        [Range(-1f, 1f)] public float cameraAngle;
         public RobotArmCommand armCommand;
 
         public RealRobotCommand(
             float throttle,
             float steering,
-            float cameraVelocity,
+            float cameraAngle,
             RobotArmCommand armCommand = RobotArmCommand.None)
         {
             this.throttle = Mathf.Clamp(throttle, -1f, 1f);
             this.steering = Mathf.Clamp(steering, -1f, 1f);
-            this.cameraVelocity = Mathf.Clamp(cameraVelocity, -1f, 1f);
+            this.cameraAngle = Mathf.Clamp(cameraAngle, -1f, 1f);
             this.armCommand = armCommand;
         }
 

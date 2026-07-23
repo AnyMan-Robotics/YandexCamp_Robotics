@@ -29,7 +29,7 @@ public class VirtualSensors : MonoBehaviour
 
     // Дефолты — используются, если environment_parameters не передал соответствующий ключ
     // (например, при ручном тестировании в Editor без mlagents-learn).
-    private float usMaxDistance = 3.0f;
+    private float usMaxDistance = 5.0f;
     private int usRayCount = 5;
     private float usConeAngle = 30f;
     private float irObstacleDistance = 0.15f;

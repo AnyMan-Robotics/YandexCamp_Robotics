@@ -36,9 +36,35 @@ namespace YandexCamp.Robotics.RealRobot
                  "моторов) недоступен без калибровки конкретного шасси.")]
         [Min(1f)] [SerializeField] private float estimatedMaxTurnDegreesPerSecond = 90f;
 
+        [Header("Gripper Auto-Close Fallback")]
+        [Tooltip("Резервный автозахват на стороне Unity. Штатно клешнёй по ИК управляет независимый " +
+                 "ROS-узел unity_gripper_ir_team2.py на роботе, в обход инференса целиком (см. " +
+                 "IsHoldingBall() ниже) — этот переключатель НЕ заменяет его, а дублирует то же " +
+                 "решение через gateway.SetArmState(), на случай если тот узел на роботе не " +
+                 "запущен/отключён. SetArmState() сам гейтит close по реальному состоянию ИК " +
+                 "(LatestSensors.gripperIrActive) и идемпотентен (не переотправляет уже применённое " +
+                 "состояние) — если Python-узел работает штатно, дублирующая команда отсюда " +
+                 "безвредна. Выключи, если нужно, чтобы клешнёй управлял исключительно этот " +
+                 "ROS-узел (например, при отладке гонки команд между ними).")]
+        [SerializeField] private bool autoGripFallbackEnabled = true;
+
         [Header("Debug")]
         [SerializeField] private bool logObservationVector;
         [Min(0.2f)] [SerializeField] private float observationLogIntervalSeconds = 0.5f;
+
+        [Header("Recurrent memory")]
+        [Tooltip("Политика рекуррентная (training_config.yaml: memory_size=256, sequence_length=64). " +
+                 "На реальном роботе OnEpisodeBegin() штатно срабатывает только один раз при старте " +
+                 "(см. комментарий в OnEpisodeBegin), поэтому скрытое состояние LSTM никогда не " +
+                 "сбрасывается и копится дольше любого эпизода, который сеть видела на обучении — " +
+                 "гипотеза, почему робот деградирует/останавливается спустя несколько минут " +
+                 "непрерывной езды. Периодический EndEpisode() — эксперимент по проверке этой гипотезы: " +
+                 "принудительно закрывает и сразу переоткрывает эпизод (OnEpisodeBegin вызывается " +
+                 "синхронно изнутри EndEpisode()), что должно сбросить память модели. В sim это не нужно " +
+                 "и не переносится в RobotBrain.cs — там эпизоды и так регулярно завершаются через " +
+                 "CalculateRewards()/termination-логику.")]
+        [Min(1f)] [SerializeField] private float memoryResetIntervalSeconds = 120f;
+        private float timeSinceMemoryReset;
 
         [Header("Telemetry")]
         [Tooltip("Пишет тот же CSV-формат, что DiagnosticLogger в симуляции (RobotBrain), с колонкой source=\"real\" — " +
@@ -65,6 +91,14 @@ namespace YandexCamp.Robotics.RealRobot
         private const float UsSmoothingAlpha = 0.3f; // коэффициент EMA-сглаживания УЗ перед дифференцированием
         private float nextObservationLogTime;
 
+        // Отслеживает физическое событие "гриппер только что подтвердил захват" (передний фронт
+        // IsHoldingBall()) — момент, когда нужно один раз сообщить yolo_vision_node.py переключить
+        // класс детекции на "cube" (см. FixedUpdate()). Намеренно НЕ сбрасывается в OnEpisodeBegin():
+        // memoryResetIntervalSeconds периодически закрывает/открывает "эпизод" только чтобы сбросить
+        // память LSTM (см. тултип у поля выше) — это не связано с реальным физическим состоянием
+        // гриппера, которое сохраняется независимо от этих внутренних перезапусков.
+        private bool wasHoldingBall;
+
         public override void Initialize()
         {
             controlHub ??= GetComponent<RealRobotControlHub>();
@@ -87,6 +121,12 @@ namespace YandexCamp.Robotics.RealRobot
             // актуации и proprioceptive-состояния, как в RobotBrain.OnEpisodeBegin().
             controlHub?.StopAll();
 
+            // Камера зафиксирована (см. OnActionReceived() — инференс всегда шлёт cameraAngle=0),
+            // но физический сервопривод мог остаться отвёрнутым от предыдущей ручной сессии —
+            // возвращаем его в центр сразу при старте, а не ждём, пока это неявно произойдёт от
+            // первой же команды инференса.
+            gateway?.CenterCamera();
+
             previousGas = 0f;
             previousSteer = 0f;
             lastKnownHorizontalAngle = 0f;
@@ -94,6 +134,7 @@ namespace YandexCamp.Robotics.RealRobot
             smoothedUsDistance = sensors.USNormalized;
             previousSmoothedUsDistance = smoothedUsDistance;
             searchHeadingAccum = 0f;
+            timeSinceMemoryReset = 0f;
         }
 
         // Синхронизировано с RobotBrain.FixedUpdate() (там перенесено из Update() из-за ускоренного
@@ -105,6 +146,13 @@ namespace YandexCamp.Robotics.RealRobot
         // автоматически — явно менять не нужно.
         private void FixedUpdate()
         {
+            timeSinceMemoryReset += Time.deltaTime;
+            if (timeSinceMemoryReset >= memoryResetIntervalSeconds)
+            {
+                EndEpisode(); // синхронно вызывает OnEpisodeBegin() ниже по стеку, см. тултип поля memoryResetIntervalSeconds
+                return;
+            }
+
             if (yoloCamera.BallVisible)
             {
                 lastKnownHorizontalAngle = yoloCamera.HorizontalAngle;
@@ -118,6 +166,30 @@ namespace YandexCamp.Robotics.RealRobot
                 searchHeadingAccum = NormalizeAngle(
                     searchHeadingAccum + steering * estimatedMaxTurnDegreesPerSecond * Time.deltaTime);
             }
+
+            // Второй этап задачи (реальный робот, sim не тронут — модель НЕ переобучается под
+            // это, см. CollectObservations() ниже): как только гриппер впервые подтвердил захват
+            // мяча, сообщаем yolo_vision_node.py переключиться на поиск кубика (см.
+            // SendTargetClassCommand()). Дальше yoloCamera.BallVisible/HorizontalAngle/
+            // NormalizedDistance выше в этом же методе уже без изменений в коде начинают означать
+            // "виден кубик" вместо "виден мяч".
+            bool holdingBall = IsHoldingBall();
+
+            // Резервный автозахват (см. тултип у autoGripFallbackEnabled) — на каждый тик, пока ИК
+            // клешни активен, пытаемся закрыть клешню через тот же путь, что и ручное управление
+            // (O/P). SetArmState() сама не отправит ничего лишнего: close пройдёт только пока
+            // gripperIrActive==true, а второй и последующие вызовы с тем же состоянием — no-op
+            // (CurrentArmState уже равен CloseAndRaise).
+            if (autoGripFallbackEnabled && holdingBall)
+            {
+                gateway.SetArmState(RobotArmCommand.CloseAndRaise);
+            }
+
+            if (holdingBall && !wasHoldingBall)
+            {
+                yoloCamera.SendTargetClassCommand("cube");
+            }
+            wasHoldingBall = holdingBall;
         }
 
         public override void CollectObservations(VectorSensor sensor)
@@ -127,11 +199,26 @@ namespace YandexCamp.Robotics.RealRobot
             previousSmoothedUsDistance = smoothedUsDistance;
             smoothedUsDistance = Mathf.Lerp(smoothedUsDistance, obsUS, UsSmoothingAlpha);
             float obsUsClosingRate = Mathf.Clamp(
-                previousSmoothedUsDistance - smoothedUsDistance, -1f, 1f);    // 14. Скорость сближения с препятствием
+                previousSmoothedUsDistance - smoothedUsDistance, -1f, 1f);    // 13. Скорость сближения с препятствием
 
             float obsLeftIR = sensors.LeftIRObstacle ? 1f : 0f;               // 2. Левый ИК
             float obsRightIR = sensors.RightIRObstacle ? 1f : 0f;             // 3. Правый ИК
-            float obsGripperIR = sensors.GripperHasBall ? 1f : 0f;            // 4. ИК клешни
+
+            // 4, 9. ИК клешни и статус захвата — сети НАМЕРЕННО всегда сообщается "мяч не в
+            // клешне" (0), а не реальные sensors.GripperHasBall/IsHoldingBall(). Чекпоинт обучен
+            // так, что оба этих наблюдения становятся 1 лишь в последние grab_hold_required_ticks
+            // шагов эпизода перед его концом — сеть никогда не видела на обучении, как действовать,
+            // продолжая ехать много шагов подряд с этой парой наблюдений равной 1 (а именно так и
+            // было бы на реальном роботе без episode-границ). Переобучать модель под второй этап не
+            // планируется — вместо этого второй этап держит сеть в уже знакомой ей области входов:
+            // она продолжает делать то, что уже умеет — центрировать и приближаться к тому, что
+            // показывает камера, теперь это кубик вместо мяча (см. FixedUpdate() — YOLO
+            // переключается на кубик по тому же физическому событию). На реальный захват клешнёй
+            // это никак не влияет — им управляет независимый ROS-узел unity_gripper_ir_team2.py в
+            // обход инференса; настоящее значение IsHoldingBall() используется по-настоящему только
+            // для триггера команды YOLO в FixedUpdate() выше и для CSV-телеметрии ниже
+            // (logGripperIr/logHasBall) — туда попадает правда, а не эта заглушка.
+            float obsGripperIR = 0f;                                          // 4. ИК клешни (заглушка, см. комментарий выше)
 
             bool ballVisible = yoloCamera.BallVisible;
 
@@ -139,15 +226,16 @@ namespace YandexCamp.Robotics.RealRobot
             float obsCamDistance = ballVisible ? yoloCamera.NormalizedDistance : 1f; // 6. Расстояние до мяча по камере
             float obsLastKnownAngle = lastKnownHorizontalAngle;               // 7. Последнее известное направление
             float obsBallVisible = ballVisible ? 1f : 0f;                     // 8. Флаг видимости мяча
-            float obsServoAngle = gateway.CameraYawNormalized;                // 9. Поворот сервопривода камеры
-            float obsHasBall = IsHoldingBall() ? 1f : 0f;                     // 10. Статус захвата мяча
+            float obsHasBall = 0f;                                            // 9. Статус захвата мяча (заглушка, см. комментарий выше)
 
-            float obsLastGas = previousGas;                                   // 11. Последняя команда газа
-            float obsLastSteer = previousSteer;                               // 12. Последняя команда руля
+            // 10-11. Последняя применённая команда газа/руля (proprioceptive). Команда камеры
+            // здесь намеренно НЕ дублируется — см. тот же комментарий в RobotBrain.CollectObservations().
+            float obsLastGas = previousGas;                                   // 10. Последняя команда газа
+            float obsLastSteer = previousSteer;                               // 11. Последняя команда руля
 
-            float obsTimeSinceLastSeen = timeSinceLastSeen;                   // 13. Время с последней детекции
+            float obsTimeSinceLastSeen = timeSinceLastSeen;                   // 12. Время с последней детекции
 
-            float obsSearchHeading = searchHeadingAccum / 180f;               // 15. Поисковый угол, -1..1
+            float obsSearchHeading = searchHeadingAccum / 180f;               // 14. Поисковый угол, -1..1
 
             sensor.AddObservation(obsUS);
             sensor.AddObservation(obsLeftIR);
@@ -157,7 +245,6 @@ namespace YandexCamp.Robotics.RealRobot
             sensor.AddObservation(obsCamDistance);
             sensor.AddObservation(obsLastKnownAngle);
             sensor.AddObservation(obsBallVisible);
-            sensor.AddObservation(obsServoAngle);
             sensor.AddObservation(obsHasBall);
             sensor.AddObservation(obsLastGas);
             sensor.AddObservation(obsLastSteer);
@@ -168,13 +255,13 @@ namespace YandexCamp.Robotics.RealRobot
             logUS = obsUS;
             logLeftIr = obsLeftIR >= 0.5f;
             logRightIr = obsRightIR >= 0.5f;
-            logGripperIr = obsGripperIR >= 0.5f;
+            logGripperIr = sensors.GripperHasBall; // реальное значение — obsGripperIR сети всегда 0, см. комментарий выше
             logCamAngle = obsCamAngle;
             logCamDistance = obsCamDistance;
             logLastKnownAngle = obsLastKnownAngle;
             logBallVisible = obsBallVisible >= 0.5f;
-            logServoAngle = obsServoAngle;
-            logHasBall = obsHasBall >= 0.5f;
+            logServoAngle = gateway.CameraYawNormalized; // телеметрия текущего угла камеры — больше не наблюдение сети, только для CSV/отладки
+            logHasBall = IsHoldingBall(); // реальное значение — obsHasBall сети всегда 0, см. комментарий выше
             logLastGas = obsLastGas;
             logLastSteer = obsLastSteer;
             logTimeSinceLastSeen = obsTimeSinceLastSeen;
@@ -192,13 +279,13 @@ namespace YandexCamp.Robotics.RealRobot
                     " CamDist=" + obsCamDistance.ToString("F2") +
                     " LastAngle=" + obsLastKnownAngle.ToString("F2") +
                     " Visible=" + obsBallVisible +
-                    " ServoAngle=" + obsServoAngle.ToString("F2") +
                     " HasBall=" + obsHasBall +
                     " LastGas=" + obsLastGas.ToString("F2") +
                     " LastSteer=" + obsLastSteer.ToString("F2") +
                     " TimeSinceSeen=" + obsTimeSinceLastSeen.ToString("F2") +
                     " ClosingRate=" + obsUsClosingRate.ToString("F2") +
-                    " SearchHeading=" + obsSearchHeading.ToString("F2"));
+                    " SearchHeading=" + obsSearchHeading.ToString("F2") +
+                    " CamYaw(telemetry)=" + logServoAngle.ToString("F2"));
                 nextObservationLogTime = Time.unscaledTime + observationLogIntervalSeconds;
             }
         }
@@ -207,17 +294,15 @@ namespace YandexCamp.Robotics.RealRobot
         {
             float gas = Mathf.Clamp(actions.ContinuousActions[0], -1f, 1f);
             float steer = Mathf.Clamp(actions.ContinuousActions[1], -1f, 1f);
-            float servoInput = Mathf.Clamp(actions.ContinuousActions[2], -1f, 1f);
 
-            int gripCommand = actions.DiscreteActions[0]; // 0 стоять, 1 закрыть, 2 открыть
-            RobotArmCommand arm = gripCommand switch
-            {
-                1 => RobotArmCommand.CloseAndRaise,
-                2 => RobotArmCommand.OpenAndLower,
-                _ => RobotArmCommand.None
-            };
-
-            controlHub.SubmitInference(new RealRobotCommand(gas, steer, servoInput, arm));
+            // Захват мяча больше не решение политики — независимый ROS-узел
+            // unity_gripper_ir_team2.py на роботе сам управляет клешнёй по ИК в обход Unity
+            // целиком (публикует /cmd_gripper напрямую в unity_master_team2.py), поэтому отсюда
+            // никакая arm-команда больше не отправляется. Камера серво тоже больше не действие
+            // политики (сеть больше не выдаёт этот выход вообще) — зафиксирована, шлём
+            // фиксированный cameraAngle=0, ручное управление камерой (Q/E) через
+            // RealRobotKeyboardController по-прежнему доступно оператору независимо от инференса.
+            controlHub.SubmitInference(new RealRobotCommand(gas, steer, 0f));
 
             previousGas = gas;
             previousSteer = steer;
@@ -230,7 +315,7 @@ namespace YandexCamp.Robotics.RealRobot
                     logCamAngle, logCamDistance, logLastKnownAngle, logBallVisible,
                     logServoAngle, logHasBall,
                     logLastGas, logLastSteer, logTimeSinceLastSeen, logUsClosingRate, logSearchHeading,
-                    gas, steer, servoInput, gripCommand);
+                    gas, steer);
                 // holdTicks/displacement*/heading/speed остаются null — ground-truth недоступен
                 // на реальном роботе (нет GPS/энкодеров, см. RealRobotBrain — "Чего здесь нет").
             }
@@ -242,20 +327,20 @@ namespace YandexCamp.Robotics.RealRobot
             // а не через ML-Agents Heuristic-режим — здесь только пустая заглушка на случай
             // случайного переключения BehaviorType в Heuristic Only.
             ActionSegment<float> continuousActions = actionsOut.ContinuousActions;
-            ActionSegment<int> discreteActions = actionsOut.DiscreteActions;
 
             for (int i = 0; i < continuousActions.Length; i++)
             {
                 continuousActions[i] = 0f;
             }
-            for (int i = 0; i < discreteActions.Length; i++)
-            {
-                discreteActions[i] = 0;
-            }
         }
 
-        private bool IsHoldingBall() =>
-            sensors.GripperHasBall && gateway.CurrentArmState == RobotArmCommand.CloseAndRaise;
+        // Захват — не решение политики (см. OnActionReceived, откуда arm-команда больше не
+        // отправляется). IsHoldingBall() просто читает тот же ИК-сигнал, которым штатно
+        // управляет независимый ROS-узел unity_gripper_ir_team2.py, а при autoGripFallbackEnabled
+        // (см. FixedUpdate()) — опционально ещё и Unity-резерв на его случай отказа. Точное
+        // соответствие GripperController.IsHoldingBall в sim (после того как захват там тоже стал
+        // IR-триггерным, см. GripperController.cs).
+        private bool IsHoldingBall() => sensors.GripperHasBall;
 
         private static float NormalizeAngle(float eulerY)
         {
@@ -272,6 +357,7 @@ namespace YandexCamp.Robotics.RealRobot
         {
             estimatedMaxTurnDegreesPerSecond = Mathf.Max(1f, estimatedMaxTurnDegreesPerSecond);
             observationLogIntervalSeconds = Mathf.Max(0.2f, observationLogIntervalSeconds);
+            memoryResetIntervalSeconds = Mathf.Max(1f, memoryResetIntervalSeconds);
         }
     }
 }

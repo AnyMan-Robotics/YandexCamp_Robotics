@@ -31,15 +31,14 @@ namespace YandexCamp.Robotics.RealRobot
         [Min(1f)] [SerializeField] private float publishRateHz = 20f;
 
         [Header("Camera calibration")]
-        [Tooltip("The robot-side node expects a normalized target in [-1, 1], not degrees.")]
-        [Min(0.05f)] [SerializeField] private float cameraNormalizedSpeedPerSecond = 1.5f;
-        [Tooltip("Must match training_config's servo_max_angle (degrees from center). " +
-                 "CameraYawNormalized (±1) represents ±this many degrees, matching " +
-                 "RobotBrain's obsServoAngle = servoAngle/servoMaxAngle. The robot-side " +
-                 "node's /cmd_camera_pan handler always maps normalized ±1 to a full ±90° " +
-                 "(target = 90 - yaw*90), so the outgoing wire value is rescaled by " +
-                 "servoMaxAngleDegrees/90 before publishing — CameraYawNormalized itself " +
-                 "(used for the observation) is left untouched at full ±1 range.")]
+        [Tooltip("Camera is fixed for the trained policy (RobotBrain has no servo action at all, " +
+                 "inference always submits cameraAngle=0, see RealRobotBrain.OnActionReceived()) — " +
+                 "this calibration now only matters for the operator's manual Q/E camera control " +
+                 "(RealRobotKeyboardController). Degrees from center that CameraYawNormalized=±1 " +
+                 "represents. The robot-side node's /cmd_camera_pan handler always maps normalized " +
+                 "±1 to a full ±90° (target = 90 - yaw*90), so the outgoing wire value is rescaled " +
+                 "by servoMaxAngleDegrees/90 before publishing — CameraYawNormalized itself (kept " +
+                 "for telemetry/debug HUD) is left untouched at full ±1 range.")]
         [Min(1f)] [SerializeField] private float servoMaxAngleDegrees = 60f;
         [SerializeField] private bool invertCamera;
         [Min(1f)] [SerializeField] private float cameraPublishRateHz = 20f;
@@ -49,8 +48,13 @@ namespace YandexCamp.Robotics.RealRobot
         [Header("Telemetry")]
         [Tooltip("Physical limit reported by unity_master_team2.py.")]
         [Min(0.1f)] [SerializeField] private float ultrasonicHardwareMaximumMeters = 5f;
-        [Tooltip("Must match UltrasonicSensor maxDistance used during training (3 metres).")]
-        [Min(0.1f)] [SerializeField] private float ultrasonicNormalizationMeters = 3f;
+        [Tooltip("Must match sensor_us_max_distance used during training (5 metres) — this is also " +
+                 "the real sensor's own reported ceiling value when it can't get a valid echo (see " +
+                 "training_config.yaml's dr_us_reliable_range_*/dr_us_dropout_spike_chance comments: " +
+                 "the HC-SR04 is only reliably accurate out to ~2-3m, beyond that — or on an " +
+                 "occasional missed echo even within that range — it reports this exact ceiling, not " +
+                 "a continuing linear reading).")]
+        [Min(0.1f)] [SerializeField] private float ultrasonicNormalizationMeters = 5f;
         [Min(0.05f)] [SerializeField] private float telemetryFreshnessSeconds = 0.35f;
         [SerializeField] private bool logSensorsToConsole = true;
         [Min(0.2f)] [SerializeField] private float consoleLogIntervalSeconds = 0.5f;
@@ -82,12 +86,11 @@ namespace YandexCamp.Robotics.RealRobot
 
         private void Update()
         {
-            CameraYawNormalized = Mathf.Clamp(
-                CameraYawNormalized +
-                DesiredCommand.cameraVelocity * cameraNormalizedSpeedPerSecond *
-                Time.unscaledDeltaTime,
-                -1f,
-                1f);
+            // Абсолютный целевой угол — источник команды (инференс или клавиатура) уже прислал
+            // готовое значение, здесь ничего не интегрируем (см. RealRobotCommand.cameraAngle).
+            // Для клавиатуры сам rate-режим сохранён — RealRobotKeyboardController интегрирует
+            // локально, читая текущий CameraYawNormalized как базу перед отправкой.
+            CameraYawNormalized = Mathf.Clamp(DesiredCommand.cameraAngle, -1f, 1f);
 
             if (Time.unscaledTime >= nextDrivePublishTime)
             {
@@ -127,7 +130,8 @@ namespace YandexCamp.Robotics.RealRobot
             DesiredCommand = new RealRobotCommand(
                 command.throttle,
                 command.steering,
-                command.cameraVelocity);
+                command.cameraAngle,
+                command.armCommand);
 
             if (command.armCommand != RobotArmCommand.None)
             {
@@ -142,12 +146,12 @@ namespace YandexCamp.Robotics.RealRobot
                 return;
             }
 
-            // Mirrors GripperController.Update() in sim: there, "close" (pendingCommand == 1)
-            // only actually grabs if sensors.GripperHasBall is true, and "open" only releases
-            // if isHoldingBall is true — otherwise it's a no-op. The policy relies on this gate
-            // and will happily emit "close" while just searching/approaching, trusting that
-            // nothing happens unless the ball is really in the gripper. Without the same gate
-            // here, every such attempt physically drove the real servo.
+            // Only reachable from the operator's manual O/P keys now (RealRobotBrain no longer
+            // derives an armCommand from inference — the ball is grabbed autonomously by the
+            // independent unity_gripper_ir_team2.py ROS node, same as sim's GripperController
+            // auto-closing only when sensors.GripperHasBall is true). Kept as a safety gate
+            // against a stray manual keypress driving the real servo with nothing in the claw
+            // (close) or fighting the reflex node mid-grab (open).
             if (state == RobotArmCommand.CloseAndRaise && !LatestSensors.gripperIrActive)
             {
                 return;

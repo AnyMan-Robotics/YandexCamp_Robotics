@@ -393,7 +393,6 @@ GameObject:
   m_Component:
   - component: {fileID: 1772948726}
   - component: {fileID: 1772948725}
-  - component: {fileID: 1772948724}
   - component: {fileID: 1772948723}
   - component: {fileID: 1772948722}
   - component: {fileID: 1772948721}
@@ -443,6 +442,7 @@ MonoBehaviour:
   initialThrottleScale: 0.5
   steeringScale: 1
   cameraScale: 0.5
+  cameraMaxSlewPerSecond: 1.5
   slowThrottleScale: 0.5
   mediumThrottleScale: 0.75
   fastThrottleScale: 1
@@ -475,9 +475,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::YandexCamp.Robotics.RealRobot.RealYoloReceiver
   udpPort: 5005
   freshnessSeconds: 0.3
-  distanceFieldIsCloseness: 1
-  farBoundingBoxRatio: 0.02
-  nearBoundingBoxRatio: 0.35
   invertHorizontalAngle: 0
   logPackets: 0
   logIntervalSeconds: 0.5
@@ -524,39 +521,14 @@ MonoBehaviour:
   invertSteering: 0
   deadZone: 0.02
   publishRateHz: 20
-  cameraNormalizedSpeedPerSecond: 1.5
   servoMaxAngleDegrees: 60
   invertCamera: 0
   cameraPublishRateHz: 20
   ultrasonicHardwareMaximumMeters: 5
-  ultrasonicNormalizationMeters: 3
+  ultrasonicNormalizationMeters: 5
   telemetryFreshnessSeconds: 0.35
   logSensorsToConsole: 1
   consoleLogIntervalSeconds: 0.5
---- !u!114 &1772948724
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1772948717}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 64d61c7596594e0b9884cf0f85a56575, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::YandexCamp.Robotics.RealRobot.RealRobotAgent
-  agentParameters:
-    maxStep: 0
-  hasUpgradedFromAgentParameters: 1
-  MaxStep: 0
-  controlHub: {fileID: 0}
-  gateway: {fileID: 0}
-  sensors: {fileID: 0}
-  yoloCamera: {fileID: 0}
-  estimatedMaxTurnDegreesPerSecond: 90
-  logObservationVector: 1
-  observationLogIntervalSeconds: 0.5
-  enableTelemetryLogging: 1
 --- !u!114 &1772948725
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -570,14 +542,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Unity.ML-Agents::Unity.MLAgents.Policies.BehaviorParameters
   m_BrainParameters:
-    VectorObservationSize: 15
-    NumStackedVectorObservations: 4
+    VectorObservationSize: 14
+    NumStackedVectorObservations: 8
     m_ActionSpec:
-      m_NumContinuousActions: 3
-      BranchSizes: 03000000
-    VectorActionSize: 
+      m_NumContinuousActions: 2
+      BranchSizes: 
+    VectorActionSize: 02000000
     VectorActionDescriptions: []
-    VectorActionSpaceType: 0
+    VectorActionSpaceType: 1
     hasUpgradedBrainParametersWithActionSpec: 1
   m_Model: {fileID: 5022602860645237092, guid: 5dc7a238597c47b06bf173fd1713a7f1, type: 3}
   m_InferenceDevice: 0
@@ -639,7 +611,8 @@ MonoBehaviour:
   estimatedMaxTurnDegreesPerSecond: 90
   logObservationVector: 0
   observationLogIntervalSeconds: 0.5
-  enableTelemetryLogging: 0
+  memoryResetIntervalSeconds: 120
+  enableTelemetryLogging: 1
 --- !u!114 &1772948729
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -654,7 +627,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DiagnosticLogger
   enableLogging: 1
   logEveryN: 1
-  maxRows: 2000
+  maxRows: 30000
   source: sim
 --- !u!1660057539 &9223372036854775807
 SceneRoots:

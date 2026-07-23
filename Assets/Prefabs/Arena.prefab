@@ -468,6 +468,7 @@ MonoBehaviour:
   maxViewDistance: 2
   horizontalFov: 40
   verticalFov: 30
+  distanceNormalizationReference: 2
 --- !u!1 &6651053947535699324
 GameObject:
   m_ObjectHideFlags: 0
@@ -940,14 +941,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Unity.ML-Agents::Unity.MLAgents.Policies.BehaviorParameters
   m_BrainParameters:
-    VectorObservationSize: 15
-    NumStackedVectorObservations: 4
+    VectorObservationSize: 14
+    NumStackedVectorObservations: 8
     m_ActionSpec:
-      m_NumContinuousActions: 3
-      BranchSizes: 03000000
-    VectorActionSize: 
+      m_NumContinuousActions: 2
+      BranchSizes: 
+    VectorActionSize: 02000000
     VectorActionDescriptions: []
-    VectorActionSpaceType: 0
+    VectorActionSpaceType: 1
     hasUpgradedBrainParametersWithActionSpec: 1
   m_Model: {fileID: 0}
   m_InferenceDevice: 0
