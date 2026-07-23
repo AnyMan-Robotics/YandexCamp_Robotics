@@ -91,7 +91,7 @@ environment_parameters:
   reward_step_penalty: 0 #-0.0008
   reward_action_rate_penalty_weight: 0.01
   reward_facing_weight: 0 #0.014
-  reward_body_facing_weight: 0.03   # separate from reward_facing_weight: rewards squaring the CHASSIS (not the camera) to the ball, active only near the ball (see reward_near_threshold) — needed for a clean grab since the gripper is fixed to the chassis, not the swiveling camera
+  reward_body_facing_weight: 0 #0.03   # separate from reward_facing_weight: rewards squaring the CHASSIS (not the camera) to the ball, active only near the ball (see reward_near_threshold) — needed for a clean grab since the gripper is fixed to the chassis, not the swiveling camera
   reward_wall_proximity_penalty_weight: 0.0015
   reward_reverse_penalty_weight: 0 #0.01            # penalty for driving in reverse
   reward_obstacle_collision_enter_penalty: -10  # one-time penalty on contact with a wall/obstacle
@@ -101,7 +101,7 @@ environment_parameters:
   reward_near_ball_speed_penalty_weight: 0   # penalty for gas the closer the robot gets to the ball (prevents ramming it)
   reward_ball_disturbance_speed_threshold: 0.1   # m/s; ball speed above this (while not held) is treated as "knocked"
   reward_ball_disturbance_penalty_weight: 2
-  reward_grab_success: 50.0
+  reward_grab_success: 100.0
   reward_grab_hold_tick: 0 #0.5    # small reward per step of continuous ball hold, before grab_hold_required_ticks is reached
   grab_hold_required_ticks: 25   # consecutive steps the gripper must hold the ball before grab counts as terminal success
   reward_fall_penalty: -2.0
@@ -109,14 +109,14 @@ environment_parameters:
   reward_ball_lost_penalty: -3.0
 
   # --- RobotBrain: episode / arena limits ---
-  episode_arena_fall_height: -1.0
+  episode_arena_fall_height: -100.0
   episode_max_arena_distance: 20.0
   episode_time_limit: 300
   episode_timeout_penalty: -15.0
 
   # --- ArenaGenerator ---
-  arena_size_x: 5.0
-  arena_size_z: 3.0
+  arena_size_x: 2.7
+  arena_size_z: 6.5
   arena_floor_thickness: 0.2
   arena_edge_margin: 0.5
   arena_spawn_clearance: 0.05
@@ -125,9 +125,11 @@ environment_parameters:
   arena_zone_buffer_width: 1.4  # must stay > 2 * arena_obstacle_keep_clear_radius (see ArenaGenerator.GetDividerPoint),
                                 # otherwise the guaranteed divider box can spawn too close to the robot/ball
   arena_divider_jitter: 0.3
+  arena_robot_spawn_zone_depth: 0.5  # robot always spawns within this depth of the open (wall-less) edge, not anywhere across sideA
+  arena_ball_wall_bias_depth: 0.3  # ball spawn zone is inset by this much from the neutral-strip side, biasing it a bit closer to the far wall (opposite the open/window side)
   arena_min_robot_ball_distance: 3.0
   arena_max_spawn_attempts: 30
-  arena_min_obstacles: 2
+  arena_min_obstacles: 4
   arena_max_obstacles: 5
   arena_obstacle_min_size_x: 0.1
   arena_obstacle_min_size_y: 0.3
@@ -149,7 +151,7 @@ environment_parameters:
   dr_turn_speed_min: 80.0      # base turnSpeed is 120 deg/s
   dr_turn_speed_max: 160.0
   dr_max_linear_cmd_min: 0.20  # base maxLinearCmd is 0.25 m/s, calibrated to match MAX_LINEAR=0.25 hard clamp in gfsx-started/unity_master_team2.py
-  dr_max_linear_cmd_max: 0.36
+  dr_max_linear_cmd_max: 0.5
   dr_drive_smoothing_min: 5.0  # drive inertia: TrackController.maxPwmStep (base 15)
   dr_drive_smoothing_max: 30.0
   dr_motor_pwm_gain_min: 0.75   # left/right independent PWM-domain gain (applied before deadzone/ramp, sampled once per episode), +-15% around 1.0

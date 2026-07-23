@@ -3,15 +3,17 @@ using Unity.MLAgents;
 using UnityEngine;
 
 /// <summary>
-/// Строит физическую тренировочную арену (пол + стены по периметру, ровно arenaSize) и
-/// рандомизирует её раскладку перед каждым эпизодом. Арена — прямоугольник фиксированного
-/// размера, поделённый по оси Z на две зоны: в одной спавнится робот, в другой — мяч (сторона
-/// выбирается случайно каждый эпизод). Между зонами оставлена нейтральная полоса, где
-/// гарантированно ставится минимум одна коробка-разделитель. Пол и стены создаются кодом при
-/// старте (а не берутся из стороннего меша сцены), поэтому всегда физически совпадают с
-/// arenaSize — независимо от того, что ещё лежит на сцене. Все расчёты завязаны на собственный
-/// Transform, чтобы в будущем арену можно было задублировать для параллельного обучения без
-/// переписывания логики.
+/// Строит физическую тренировочную арену (пол + стены по периметру, кроме стороны спавна
+/// робота — см. BuildWalls, ровно arenaSize) и рандомизирует её раскладку перед каждым
+/// эпизодом. Арена — прямоугольник фиксированного размера, поделённый по оси Z на две зоны:
+/// робот всегда спавнится в sideA (ближе к MinZ, где не строится стена) с фиксированным
+/// поворотом — 90° влево от направления строго на sideB, где спавнится мяч — как и в реальной
+/// комнате, где с этой стороны нет стены и робот стартует у открытого проёма. Между зонами оставлена
+/// нейтральная полоса, где гарантированно ставится минимум одна коробка-разделитель. Пол и
+/// стены создаются кодом при старте (а не берутся из стороннего меша сцены), поэтому всегда
+/// физически совпадают с arenaSize — независимо от того, что ещё лежит на сцене. Все расчёты
+/// завязаны на собственный Transform, чтобы в будущем арену можно было задублировать для
+/// параллельного обучения без переписывания логики.
 /// </summary>
 public class ArenaGenerator : MonoBehaviour
 {
@@ -25,7 +27,7 @@ public class ArenaGenerator : MonoBehaviour
 
     // Arena Bounds. Размер арены по осям X (ширина) и Z (глубина), в метрах. Верхняя грань
     // пола — на высоте transform.position.y.
-    private Vector2 arenaSize = new Vector2(5f, 6f);
+    private Vector2 arenaSize = new Vector2(2.7f, 6.5f);
     private float floorThickness = 0.2f;
     private float edgeMargin = 0.5f; // отступ от стен, внутри которого спавнятся робот/мяч/препятствия
     private float spawnClearance = 0.05f;
@@ -34,11 +36,21 @@ public class ArenaGenerator : MonoBehaviour
     private float wallHeight = 0.4f;
     private float wallThickness = 0.1f;
 
-    // Zone Split (робот / мяч): арена делится по оси Z на две равные зоны (сторона робота/мяча
-    // случайна каждый эпизод); zoneBufferWidth — ширина нейтральной полосы между ними, где
-    // гарантированно ставится разделяющая коробка.
-    private float zoneBufferWidth = 1f;
+    // Zone Split (робот / мяч): арена делится по оси Z на две равные зоны — робот всегда в
+    // sideA (ближе к MinZ, без стены), мяч всегда в sideB; zoneBufferWidth — ширина нейтральной
+    // полосы между ними, где гарантированно ставится разделяющая коробка.
+    private float zoneBufferWidth = 1.4f;
     private float dividerJitter = 0.3f; // случайный сдвиг разделяющей коробки по X, для разнообразия
+
+    // Робот спавнится не по всей глубине sideA, а в узкой полосе этой глубины у самого края
+    // арены (там, где нет стены, см. BuildWalls) — имитирует то, что в реальной комнате робот
+    // всегда включается у входа, а не где-то в глубине своей половины комнаты.
+    private float robotSpawnZoneDepth = 0.5f;
+
+    // Мяч спавнится не по всей глубине sideB, а с этим отступом от нейтральной полосы — т.е.
+    // немного ближе к дальней стене (противоположной открытой стороне/окну), чем при равномерном
+    // сэмплировании по всей sideB.
+    private float ballWallBiasDepth = 0.6f;
 
     // Robot / Ball Spawn. minRobotBallDistance — если случайная точка мяча оказалась ближе,
     // перевыбирается до maxSpawnAttempts раз.
@@ -46,10 +58,10 @@ public class ArenaGenerator : MonoBehaviour
     private int maxSpawnAttempts = 30;
 
     // Obstacles
-    private int minObstacles = 3;
+    private int minObstacles = 4;
     private int maxObstacles = 6;
-    private Vector3 obstacleMinSize = new Vector3(0.5f, 0.5f, 0.5f);
-    private Vector3 obstacleMaxSize = new Vector3(1f, 1f, 1f);
+    private Vector3 obstacleMinSize = new Vector3(0.1f, 0.3f, 0.15f);
+    private Vector3 obstacleMaxSize = new Vector3(0.4f, 0.3f, 0.4f);
     private float obstacleKeepClearRadius = 0.6f;
     private float obstacleMinSeparation = 0.4f;
     private int maxPlacementAttempts = 20;
@@ -120,6 +132,8 @@ public class ArenaGenerator : MonoBehaviour
 
         zoneBufferWidth = envParams.GetWithDefault("arena_zone_buffer_width", zoneBufferWidth);
         dividerJitter = envParams.GetWithDefault("arena_divider_jitter", dividerJitter);
+        robotSpawnZoneDepth = envParams.GetWithDefault("arena_robot_spawn_zone_depth", robotSpawnZoneDepth);
+        ballWallBiasDepth = envParams.GetWithDefault("arena_ball_wall_bias_depth", ballWallBiasDepth);
 
         minRobotBallDistance = envParams.GetWithDefault("arena_min_robot_ball_distance", minRobotBallDistance);
         maxSpawnAttempts = Mathf.RoundToInt(envParams.GetWithDefault("arena_max_spawn_attempts", maxSpawnAttempts));
@@ -140,21 +154,31 @@ public class ArenaGenerator : MonoBehaviour
     }
 
     /// <summary>
-    /// Считает новую случайную раскладку эпизода: позицию/поворот робота в одной зоне,
-    /// позицию мяча в другой, и пересоздаёт препятствия (включая гарантированный разделитель
-    /// между зонами). Вызывается один раз за OnEpisodeBegin.
+    /// Считает новую случайную раскладку эпизода: позицию робота в sideA (сама зона и разворот
+    /// к sideB зафиксированы, см. класс-комментарий и BuildWalls — с этой стороны у арены нет
+    /// стены), позицию мяча в sideB, и пересоздаёт препятствия (включая гарантированный
+    /// разделитель между зонами). Вызывается один раз за OnEpisodeBegin.
     /// </summary>
     public void RandomizeEpisode(out Vector3 robotPosition, out Quaternion robotRotation, out Vector3 ballPosition)
     {
         ZoneBounds arena = GetArenaBounds();
         GetSplitZones(arena, out ZoneBounds sideA, out ZoneBounds sideB, out ZoneBounds dividerStrip);
 
-        bool robotOnSideA = Random.value < 0.5f;
-        ZoneBounds robotZone = robotOnSideA ? sideA : sideB;
-        ZoneBounds ballZone = robotOnSideA ? sideB : sideA;
+        ZoneBounds robotZone = sideA;
+        // Сама sideA может быть намного глубже 0.5м (её глубина завязана на zoneBufferWidth и
+        // arenaSize.y) — дополнительно обрезаем её со стороны буфера, чтобы робот стартовал
+        // только у самого края (см. комментарий у поля robotSpawnZoneDepth), а не где угодно в sideA.
+        robotZone.MaxZ = Mathf.Min(robotZone.MaxZ, robotZone.MinZ + robotSpawnZoneDepth);
+        ZoneBounds ballZone = sideB;
+        // Сдвигаем ближнюю (к буферу) границу sideB вперёд на ballWallBiasDepth — мяч спавнится
+        // чуть ближе к дальней стене (напротив открытой стороны/окна), а не равномерно по всей sideB.
+        ballZone.MinZ = Mathf.Min(ballZone.MinZ + ballWallBiasDepth, ballZone.MaxZ);
 
         robotPosition = RandomPointIn(robotZone, spawnClearance);
-        robotRotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+        // Фиксированный поворот при спавне, не случайный (иначе на открытой стороне, без
+        // стены, робот мог бы стартовым разворотом сразу поехать наружу) — 90° влево от
+        // направления строго в полигон (к sideB).
+        robotRotation = Quaternion.Euler(0f, -90f, 0f);
 
         ballPosition = RandomPointIn(ballZone, spawnClearance);
         for (int attempt = 0; attempt < maxSpawnAttempts && Vector3.Distance(ballPosition, robotPosition) < minRobotBallDistance; attempt++)
@@ -182,8 +206,12 @@ public class ArenaGenerator : MonoBehaviour
         float halfZ = arenaSize.y / 2f;
         float wallCenterY = wallHeight / 2f;
 
+        // Wall_South (сторона sideA, где всегда спавнится робот — см. RandomizeEpisode)
+        // намеренно не строится: реальная комната открыта именно с этой стороны, и покидать
+        // помещение оттуда нельзя, но не физической стеной — робот всегда стартует развёрнутым
+        // к sideB (лицом в полигон), а если всё же съедет за пределы пола, эпизод завершит
+        // episode_arena_fall_height (RobotBrain), как обычное падение с арены.
         CreateWall("Wall_North", new Vector3(0f, wallCenterY, halfZ + wallThickness / 2f), new Vector3(arenaSize.x + wallThickness * 2f, wallHeight, wallThickness));
-        CreateWall("Wall_South", new Vector3(0f, wallCenterY, -halfZ - wallThickness / 2f), new Vector3(arenaSize.x + wallThickness * 2f, wallHeight, wallThickness));
         CreateWall("Wall_East", new Vector3(halfX + wallThickness / 2f, wallCenterY, 0f), new Vector3(wallThickness, wallHeight, arenaSize.y));
         CreateWall("Wall_West", new Vector3(-halfX - wallThickness / 2f, wallCenterY, 0f), new Vector3(wallThickness, wallHeight, arenaSize.y));
     }
