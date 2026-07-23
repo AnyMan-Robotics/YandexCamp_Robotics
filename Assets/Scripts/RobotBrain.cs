@@ -86,6 +86,13 @@ public class RobotBrain : Agent
     private float grabSuccessReward = 40.0f;
     private float grabHoldTickReward = 0.05f;   // небольшая награда за каждый шаг непрерывного удержания мяча
     private int grabHoldRequiredTicks = 25;     // сколько шагов подряд нужно удержать мяч, чтобы засчитать успех
+    // Бонус за скорость прохождения — добавляется к grabSuccessReward один раз, в момент терминального
+    // успеха, пропорционально доле НЕИЗРАСХОДОВАННОГО времени эпизода (episodeTimeLimit): захват на
+    // первой же секунде даёт полный бонус, захват на самой границе таймаута — нулевой. Намеренно не
+    // сырая награда за скорость/газ на каждый шаг — та фармилась бы бесцельным гонянием по кругу и
+    // спорила бы с nearBallSpeedPenaltyWeight (тормозим на подъезде к мячу); этот бонус неотделим от
+    // самого успеха, так что нафармить его без реального захвата нельзя.
+    private float grabSpeedBonusWeight = 10.0f;
     private float fallPenalty = -2.0f;
     private float ballLostPenalty = -3.0f;
 
@@ -563,6 +570,7 @@ public class RobotBrain : Agent
         grabSuccessReward = envParams.GetWithDefault("reward_grab_success", grabSuccessReward);
         grabHoldTickReward = envParams.GetWithDefault("reward_grab_hold_tick", grabHoldTickReward);
         grabHoldRequiredTicks = Mathf.RoundToInt(envParams.GetWithDefault("grab_hold_required_ticks", grabHoldRequiredTicks));
+        grabSpeedBonusWeight = envParams.GetWithDefault("reward_grab_speed_bonus_weight", grabSpeedBonusWeight);
         fallPenalty = envParams.GetWithDefault("reward_fall_penalty", fallPenalty);
         ballLostPenalty = envParams.GetWithDefault("reward_ball_lost_penalty", ballLostPenalty);
 
@@ -1214,12 +1222,15 @@ public class RobotBrain : Agent
 
             if (grabHoldTicks >= grabHoldRequiredTicks)
             {
-                AddReward(grabSuccessReward);
+                float speedBonus = grabSpeedBonusWeight * Mathf.Clamp01(1f - episodeElapsedTime / episodeTimeLimit);
+                float terminalReward = grabSuccessReward + speedBonus;
+                AddReward(terminalReward);
                 Academy.Instance.StatsRecorder.Add("Robot/SuccessRate", 1f, StatAggregationMethod.Average);
-                RecordRewardBreakdownStats(grabSuccessReward);
+                RecordRewardBreakdownStats(terminalReward, speedBonus);
                 if (debugLogging)
                 {
                     Debug.Log("[RobotBrain][Reward] TERMINAL success +" + grabSuccessReward.ToString("F2") +
+                        " speedBonus=+" + speedBonus.ToString("F2") +
                         " cumulative=" + GetCumulativeReward().ToString("F4"));
                 }
                 EndEpisode();
@@ -1296,7 +1307,7 @@ public class RobotBrain : Agent
     /// какая именно компонента (сближение, штраф за стены, столкновения и т.д.) доминирует в
     /// итоговой средней награде, а не только её суммарное значение.
     /// </summary>
-    private void RecordRewardBreakdownStats(float terminalReward)
+    private void RecordRewardBreakdownStats(float terminalReward, float grabSpeedBonus = 0f)
     {
         var stats = Academy.Instance.StatsRecorder;
         stats.Add("Robot/Reward/StepPenalty", episodeStepPenaltySum, StatAggregationMethod.Average);
@@ -1310,6 +1321,7 @@ public class RobotBrain : Agent
         stats.Add("Robot/Reward/Reverse", episodeReversePenaltySum, StatAggregationMethod.Average);
         stats.Add("Robot/Reward/Collision", episodeCollisionPenaltySum, StatAggregationMethod.Average);
         stats.Add("Robot/Reward/GrabHold", episodeGrabHoldRewardSum, StatAggregationMethod.Average);
+        stats.Add("Robot/Reward/GrabSpeedBonus", grabSpeedBonus, StatAggregationMethod.Average);
         stats.Add("Robot/Reward/Terminal", terminalReward, StatAggregationMethod.Average);
     }
 

@@ -474,6 +474,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::YandexCamp.Robotics.RealRobot.RealYoloReceiver
   udpPort: 5005
+  commandUdpPort: 5006
   freshnessSeconds: 0.3
   invertHorizontalAngle: 0
   logPackets: 0
@@ -551,7 +552,7 @@ MonoBehaviour:
     VectorActionDescriptions: []
     VectorActionSpaceType: 1
     hasUpgradedBrainParametersWithActionSpec: 1
-  m_Model: {fileID: 5022602860645237092, guid: 5dc7a238597c47b06bf173fd1713a7f1, type: 3}
+  m_Model: {fileID: 5022602860645237092, guid: d256d1c36eb8ffe7987a0a467dd4a76f, type: 3}
   m_InferenceDevice: 0
   m_BehaviorType: 2
   m_BehaviorName: GFSX_Brain
@@ -609,6 +610,7 @@ MonoBehaviour:
   sensors: {fileID: 0}
   yoloCamera: {fileID: 0}
   estimatedMaxTurnDegreesPerSecond: 90
+  autoGripFallbackEnabled: 1
   logObservationVector: 0
   observationLogIntervalSeconds: 0.5
   memoryResetIntervalSeconds: 120

@@ -108,3 +108,5 @@ InitTestScene*.unity*
 
 # Training run outputs (checkpoints/logs) — not meant for git, tracked separately
 /results/
+
+__pycache__
