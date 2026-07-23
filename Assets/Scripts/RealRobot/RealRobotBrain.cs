@@ -91,13 +91,22 @@ namespace YandexCamp.Robotics.RealRobot
         private const float UsSmoothingAlpha = 0.3f; // коэффициент EMA-сглаживания УЗ перед дифференцированием
         private float nextObservationLogTime;
 
-        // Отслеживает физическое событие "гриппер только что подтвердил захват" (передний фронт
-        // IsHoldingBall()) — момент, когда нужно один раз сообщить yolo_vision_node.py переключить
-        // класс детекции на "cube" (см. FixedUpdate()). Намеренно НЕ сбрасывается в OnEpisodeBegin():
-        // memoryResetIntervalSeconds периодически закрывает/открывает "эпизод" только чтобы сбросить
-        // память LSTM (см. тултип у поля выше) — это не связано с реальным физическим состоянием
-        // гриппера, которое сохраняется независимо от этих внутренних перезапусков.
-        private bool wasHoldingBall;
+        [Header("YOLO target sequencing")]
+        [Tooltip("Сколько секунд свежий ИК-сигнал должен непрерывно подтверждать мяч после принятой " +
+                 "команды CloseAndRaise. У робота нет обратного датчика положения сервопривода, поэтому " +
+                 "это время даёт клешне физически закрыться и подняться до смены цели.")]
+        [Min(0.1f)] [SerializeField] private float gripConfirmationSeconds = 0.8f;
+        [Tooltip("Период повторной отправки текущей цели. Восстанавливает синхронизацию после перезапуска " +
+                 "Python-ноды или потери UDP-пакета.")]
+        [Min(0.2f)] [SerializeField] private float targetResendIntervalSeconds = 1f;
+
+        private const string BallTargetClass = "ball";
+        private const string CubeTargetClass = "cube";
+
+        private RobotControlMode previousControlMode;
+        private string desiredYoloTarget = BallTargetClass;
+        private float gripConfirmationElapsed;
+        private float targetResendElapsed;
 
         public override void Initialize()
         {
@@ -105,6 +114,13 @@ namespace YandexCamp.Robotics.RealRobot
             gateway ??= GetComponent<RealRobotRosGateway>();
             sensors ??= GetComponent<RealSensors>();
             yoloCamera ??= GetComponent<RealYoloReceiver>();
+
+            previousControlMode = controlHub != null
+                ? controlHub.Mode
+                : RobotControlMode.Stopped;
+            desiredYoloTarget = BallTargetClass;
+            gripConfirmationElapsed = 0f;
+            targetResendElapsed = 0f;
 
             diagLogger = GetComponent<DiagnosticLogger>();
             if (diagLogger != null)
@@ -149,9 +165,22 @@ namespace YandexCamp.Robotics.RealRobot
             timeSinceMemoryReset += Time.deltaTime;
             if (timeSinceMemoryReset >= memoryResetIntervalSeconds)
             {
-                EndEpisode(); // синхронно вызывает OnEpisodeBegin() ниже по стеку, см. тултип поля memoryResetIntervalSeconds
+                EndEpisode(); // синхронно вызывает OnEpisodeBegin() ниже по стеку
                 return;
             }
+
+            RobotControlMode currentMode = controlHub.Mode;
+            bool enteredInference =
+                currentMode == RobotControlMode.Inference &&
+                previousControlMode != RobotControlMode.Inference;
+
+            if (enteredInference)
+            {
+                // Каждый новый запуск автономного движения начинает задачу с поиска мяча.
+                SetYoloTarget(BallTargetClass, forceSend: true);
+                gripConfirmationElapsed = 0f;
+            }
+            previousControlMode = currentMode;
 
             if (yoloCamera.BallVisible)
             {
@@ -167,29 +196,52 @@ namespace YandexCamp.Robotics.RealRobot
                     searchHeadingAccum + steering * estimatedMaxTurnDegreesPerSecond * Time.deltaTime);
             }
 
-            // Второй этап задачи (реальный робот, sim не тронут — модель НЕ переобучается под
-            // это, см. CollectObservations() ниже): как только гриппер впервые подтвердил захват
-            // мяча, сообщаем yolo_vision_node.py переключиться на поиск кубика (см.
-            // SendTargetClassCommand()). Дальше yoloCamera.BallVisible/HorizontalAngle/
-            // NormalizedDistance выше в этом же методе уже без изменений в коде начинают означать
-            // "виден кубик" вместо "виден мяч".
             bool holdingBall = IsHoldingBall();
 
-            // Резервный автозахват (см. тултип у autoGripFallbackEnabled) — на каждый тик, пока ИК
-            // клешни активен, пытаемся закрыть клешню через тот же путь, что и ручное управление
-            // (O/P). SetArmState() сама не отправит ничего лишнего: close пройдёт только пока
-            // gripperIrActive==true, а второй и последующие вызовы с тем же состоянием — no-op
-            // (CurrentArmState уже равен CloseAndRaise).
+            // Резервный путь закрытия остаётся прежним: свежий ИК-сигнал разрешает отправить
+            // CloseAndRaise, а SetArmState идемпотентна.
             if (autoGripFallbackEnabled && holdingBall)
             {
                 gateway.SetArmState(RobotArmCommand.CloseAndRaise);
             }
 
-            if (holdingBall && !wasHoldingBall)
+            if (currentMode != RobotControlMode.Inference)
             {
-                yoloCamera.SendTargetClassCommand("cube");
+                gripConfirmationElapsed = 0f;
+                targetResendElapsed = 0f;
+                return;
             }
-            wasHoldingBall = holdingBall;
+
+            bool closeCommandAccepted =
+                gateway.CurrentArmState == RobotArmCommand.CloseAndRaise;
+            bool gripIsConfirmed =
+                sensors.AreFresh &&
+                holdingBall &&
+                closeCommandAccepted;
+
+            if (desiredYoloTarget == BallTargetClass)
+            {
+                if (gripIsConfirmed)
+                {
+                    gripConfirmationElapsed += Time.deltaTime;
+                    if (gripConfirmationElapsed >= gripConfirmationSeconds)
+                    {
+                        // YOLO меняет цель только после устойчивого захвата и времени,
+                        // достаточного для физического закрытия/подъёма клешни.
+                        SetYoloTarget(CubeTargetClass, forceSend: true);
+                    }
+                }
+                else
+                {
+                    gripConfirmationElapsed = 0f;
+                }
+            }
+
+            targetResendElapsed += Time.deltaTime;
+            if (targetResendElapsed >= targetResendIntervalSeconds)
+            {
+                SetYoloTarget(desiredYoloTarget, forceSend: true);
+            }
         }
 
         public override void CollectObservations(VectorSensor sensor)
@@ -358,6 +410,22 @@ namespace YandexCamp.Robotics.RealRobot
             estimatedMaxTurnDegreesPerSecond = Mathf.Max(1f, estimatedMaxTurnDegreesPerSecond);
             observationLogIntervalSeconds = Mathf.Max(0.2f, observationLogIntervalSeconds);
             memoryResetIntervalSeconds = Mathf.Max(1f, memoryResetIntervalSeconds);
+            gripConfirmationSeconds = Mathf.Max(0.1f, gripConfirmationSeconds);
+            targetResendIntervalSeconds = Mathf.Max(0.2f, targetResendIntervalSeconds);
+        }
+
+        private void SetYoloTarget(string className, bool forceSend)
+        {
+            bool changed = desiredYoloTarget != className;
+            desiredYoloTarget = className;
+
+            if (!changed && !forceSend)
+            {
+                return;
+            }
+
+            yoloCamera?.SendTargetClassCommand(className);
+            targetResendElapsed = 0f;
         }
     }
 }

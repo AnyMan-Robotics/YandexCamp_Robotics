@@ -1,14 +1,15 @@
 """
-Смешанный (каскадный) детектор мяча: YOLO -> цветовой OpenCV-детектор -> память трекера.
+Смешанный детектор цели: YOLO с HSV-поддержкой -> короткая память детекции.
+
+YOLO всегда остаётся обязательным источником bounding box. HSV не создаёт
+самостоятельных детекций: он проверяет цвет внутри найденной YOLO-рамки и позволяет
+безопаснее понизить порог confidence для маленьких удалённых объектов.
 
 На каждом кадре:
-  1. Сначала пробуем YOLO (как в yolo_vision_node.py).
-  2. Если YOLO ничего не нашла среди активных классов — пробуем цветовой детектор
-     из detection.py (HSV-маска оранжевого + форма). Он умеет находить только мяч,
-     поэтому применяется лишь пока активная цель — "ball" (см. detect_with_color()).
-  3. Если и цветовой детектор ничего не нашёл — как в yolo_vision_node.py, ещё
-     TRACKER_MEMORY_TIMEOUT_SECONDS секунд донашиваем последнюю известную рамку
-     ("память трекера"), и только потом сообщаем sees=False.
+  1. YOLO ищет только текущий класс цели (ball или cube).
+  2. HSV подтверждает требуемый цвет: оранжевый для ball, красный для cube.
+  3. Если YOLO+HSV ничего не нашли, TRACKER_MEMORY_TIMEOUT_SECONDS секунд используется
+     последняя рамка той же цели, после чего отправляется sees=False.
 
 Все настраиваемые параметры (камера, YOLO, цвет, UDP, память трекера) собраны в этом
 файле в блоке КОНФИГ ниже — это единственное место, которое нужно редактировать для
@@ -30,7 +31,6 @@ import cv2
 from ultralytics import YOLO
 
 import yolo_vision_node as yolo_node
-from detection import detect_ball as detect_ball_color
 
 # ============================================================
 # КОНФИГ — КАМЕРА
@@ -47,21 +47,33 @@ FRAME_HEIGHT = 240
 
 YOLO_MODEL_NAME = "yolo_models/best_detect.pt"
 YOLO_CONFIDENCE = 0.20
+# Нижний порог, до которого HSV может "поддержать" слабую YOLO-детекцию. Рамка всё
+# равно обязана быть создана YOLO — один HSV никогда не объявляет объект найденным.
+YOLO_HSV_ASSISTED_CONFIDENCE = 0.08
 YOLO_IMAGE_SIZE = 512
 
 # ============================================================
-# КОНФИГ — ЦВЕТОВОЙ ДЕТЕКТОР (fallback, см. detect_with_color())
+# КОНФИГ — HSV-ПОДДЕРЖКА YOLO
 # ============================================================
 
-COLOR_HSV_LOWER = (0, 59, 144)
-COLOR_HSV_UPPER = (64, 255, 255)
-COLOR_MIN_RADIUS_PX = 4.0
-COLOR_MIN_CIRCULARITY = 0.6
+# OpenCV HSV: hue находится в диапазоне 0..179. Красный пересекает границу hue,
+# поэтому для куба используются два диапазона.
+TARGET_HSV_RANGES = {
+    "ball": (
+        ((0, 59, 144), (64, 255, 255)),
+    ),
+    "cube": (
+        ((0, 90, 80), (12, 255, 255)),
+        ((168, 90, 80), (179, 255, 255)),
+    ),
+}
 
-# По умолчанию выключено — берём просто самый крупный оранжевый контур (см. выбор
-# по умолчанию в detection.py). Включи True, если крупный некруглый оранжевый шум
-# (кусок клешни/фона) начнёт перебивать мяч по площади.
-COLOR_USE_CIRCULARITY = False
+# Минимальная доля пикселей нужного цвета внутри YOLO bbox. Порог намеренно небольшой:
+# у далёкого объекта рамка содержит много фона, а JPEG-поток размывает цвет по краям.
+TARGET_MIN_HSV_COVERAGE = {
+    "ball": 0.06,
+    "cube": 0.06,
+}
 
 # ============================================================
 # КОНФИГ — UDP
@@ -98,7 +110,7 @@ yolo_node.STREAM_URL = CAMERA_SOURCE
 yolo_node.FRAME_WIDTH = FRAME_WIDTH
 yolo_node.FRAME_HEIGHT = FRAME_HEIGHT
 yolo_node.MODEL_NAME = YOLO_MODEL_NAME
-yolo_node.CONFIDENCE = YOLO_CONFIDENCE
+yolo_node.CONFIDENCE = YOLO_HSV_ASSISTED_CONFIDENCE
 yolo_node.IMAGE_SIZE = YOLO_IMAGE_SIZE
 yolo_node.UDP_IP = UDP_IP
 yolo_node.UDP_PORT = UDP_PORT
@@ -129,25 +141,83 @@ last_seen_time: float = 0.0
 # Для лога переключений источника детекции (см. main()) — печатаем только при смене,
 # чтобы не спамить консоль на каждый кадр.
 previous_source: str = "none"
+previous_target_names: frozenset[str] = frozenset()
 
 
 # ============================================================
-# ШАГ 1: YOLO
+# YOLO + HSV
 # ============================================================
+
+def build_target_hsv_masks(
+    frame: Any,
+    active_class_names: set[str],
+) -> dict[str, Any]:
+    """
+    Строит HSV-маску для каждого активного класса. Маски используются только для
+    проверки YOLO bbox и сами по себе никогда не превращаются в детекцию.
+    """
+    blurred = cv2.GaussianBlur(frame, (5, 5), 0)
+    hsv = cv2.cvtColor(blurred, cv2.COLOR_BGR2HSV)
+    masks: dict[str, Any] = {}
+
+    for class_name in active_class_names:
+        ranges = TARGET_HSV_RANGES.get(class_name)
+        if not ranges:
+            continue
+
+        combined_mask = None
+        for lower, upper in ranges:
+            range_mask = cv2.inRange(hsv, lower, upper)
+            combined_mask = (
+                range_mask
+                if combined_mask is None
+                else cv2.bitwise_or(combined_mask, range_mask)
+            )
+
+        masks[class_name] = combined_mask
+
+    return masks
+
+
+def get_bbox_hsv_coverage(
+    mask: Any,
+    x1: float,
+    y1: float,
+    x2: float,
+    y2: float,
+) -> float:
+    if mask is None:
+        return 0.0
+
+    height, width = mask.shape[:2]
+    left = max(0, min(width, int(x1)))
+    top = max(0, min(height, int(y1)))
+    right = max(0, min(width, int(x2 + 0.999)))
+    bottom = max(0, min(height, int(y2 + 0.999)))
+
+    if right <= left or bottom <= top:
+        return 0.0
+
+    roi = mask[top:bottom, left:right]
+    return float(cv2.countNonZero(roi)) / float(roi.size)
+
 
 def detect_with_yolo(
     model: YOLO,
     frame: Any,
     active_class_ids: list[int],
+    active_class_names: set[str],
 ) -> Optional[dict[str, Any]]:
     """
-    Логика идентична основному циклу yolo_vision_node.py: гоняем YOLO по кадру и
-    берём среди активных классов детекцию с наибольшей площадью bbox.
+    YOLO создаёт кандидатов с пониженным confidence. Кандидат принимается только
+    при наличии нужного цвета внутри bbox. За счёт этого HSV помогает увидеть
+    маленький объект дальше, но не может заменить YOLO.
     """
-    results = model.track(
+    target_masks = build_target_hsv_masks(frame, active_class_names)
+
+    results = model.predict(
         source=frame,
-        persist=True,
-        conf=YOLO_CONFIDENCE,
+        conf=YOLO_HSV_ASSISTED_CONFIDENCE,
         classes=active_class_ids,
         imgsz=YOLO_IMAGE_SIZE,
         verbose=False,
@@ -165,6 +235,27 @@ def detect_with_yolo(
 
             confidence = float(box.conf[0].item())
             x1, y1, x2, y2 = box.xyxy[0].cpu().numpy().tolist()
+            class_name = yolo_node.model_classes.get(
+                class_id, f"class-{class_id}"
+            )
+
+            hsv_coverage = get_bbox_hsv_coverage(
+                target_masks.get(class_name),
+                x1,
+                y1,
+                x2,
+                y2,
+            )
+            minimum_coverage = TARGET_MIN_HSV_COVERAGE.get(class_name, 0.0)
+            hsv_assisted = confidence < YOLO_CONFIDENCE
+            required_coverage = (
+                minimum_coverage
+                if hsv_assisted
+                else minimum_coverage * 0.5
+            )
+
+            if hsv_coverage < required_coverage:
+                continue
 
             box_width = max(0.0, x2 - x1)
             box_height = max(0.0, y2 - y1)
@@ -175,10 +266,10 @@ def detect_with_yolo(
 
                 best_detection = {
                     "class_id": class_id,
-                    "class_name": yolo_node.model_classes.get(
-                        class_id, f"class-{class_id}"
-                    ),
+                    "class_name": class_name,
                     "confidence": confidence,
+                    "hsv_coverage": hsv_coverage,
+                    "hsv_assisted": hsv_assisted,
                     "x1": x1,
                     "y1": y1,
                     "x2": x2,
@@ -190,60 +281,6 @@ def detect_with_yolo(
     return best_detection
 
 
-# ============================================================
-# ШАГ 2: ЦВЕТОВОЙ ДЕТЕКТОР (fallback)
-# ============================================================
-
-def resolve_class_id(class_name: str) -> int:
-    for class_id, name in yolo_node.model_classes.items():
-        if name == class_name:
-            return class_id
-
-    return -1
-
-
-def detect_with_color(
-    frame: Any,
-    active_class_names: set[str],
-) -> Optional[dict[str, Any]]:
-    """
-    Цветовой детектор из detection.py умеет находить только оранжевый мяч, поэтому
-    применяется, только если "ball" сейчас входит в активные цели — иначе (например,
-    после переключения на "cube" по команде из Unity) он бесполезен и мог бы дать
-    ложное срабатывание на любом оранжевом объекте в кадре.
-    """
-    if "ball" not in active_class_names:
-        return None
-
-    color_detection = detect_ball_color(
-        frame,
-        hsv_lower=COLOR_HSV_LOWER,
-        hsv_upper=COLOR_HSV_UPPER,
-        min_radius=COLOR_MIN_RADIUS_PX,
-        min_circularity=COLOR_MIN_CIRCULARITY,
-        use_circularity=COLOR_USE_CIRCULARITY,
-    )
-
-    if color_detection is None:
-        return None
-
-    return {
-        "class_id": resolve_class_id("ball"),
-        "class_name": "ball",
-        "confidence": color_detection["confidence"],
-        "x1": color_detection["x1"],
-        "y1": color_detection["y1"],
-        "x2": color_detection["x2"],
-        "y2": color_detection["y2"],
-        "width": color_detection["width"],
-        "height": color_detection["height"],
-    }
-
-
-# ============================================================
-# КАСКАД
-# ============================================================
-
 def detect_target(
     model: YOLO,
     frame: Any,
@@ -254,15 +291,15 @@ def detect_target(
     Возвращает (детекция или None, источник). Источник — только для отладочного
     оверлея/лога, наружу по UDP не уходит (формат пакета не меняется).
     """
-    yolo_detection = detect_with_yolo(model, frame, active_class_ids)
+    yolo_detection = detect_with_yolo(
+        model,
+        frame,
+        active_class_ids,
+        active_class_names,
+    )
 
     if yolo_detection is not None:
-        return yolo_detection, "yolo"
-
-    color_detection = detect_with_color(frame, active_class_names)
-
-    if color_detection is not None:
-        return color_detection, "color"
+        return yolo_detection, "yolo+hsv"
 
     return None, "none"
 
@@ -272,8 +309,7 @@ def detect_target(
 # ============================================================
 
 SOURCE_COLORS = {
-    "yolo": (0, 255, 0),
-    "color": (255, 200, 0),
+    "yolo+hsv": (0, 255, 0),
     "memory": (0, 200, 255),
     "none": (0, 0, 255),
 }
@@ -299,7 +335,8 @@ def draw_source_label(frame: Any, source: str) -> None:
 # ============================================================
 
 def main() -> None:
-    global last_seen_detection, last_seen_time, previous_source
+    global last_seen_detection, last_seen_time
+    global previous_source, previous_target_names
 
     print("[Mix] Загрузка модели...")
 
@@ -358,10 +395,25 @@ def main() -> None:
 
             frame_height, frame_width = frame.shape[:2]
 
-            active_class_ids = yolo_node.get_target_class_ids()
-
             with yolo_node.target_lock:
+                active_class_ids = list(yolo_node.TARGET_CLASS_IDS)
                 active_class_names = set(yolo_node.TARGET_CLASS_NAMES)
+
+            target_names = frozenset(active_class_names)
+            if target_names != previous_target_names:
+                last_seen_detection = None
+                last_seen_time = 0.0
+                previous_source = "none"
+                previous_target_names = target_names
+                yolo_node.bbox_statistics = yolo_node.BoundingBoxStatistics(
+                    averaging_window=BOX_AVERAGING_WINDOW_SECONDS,
+                    overlay_update_interval=BOX_OVERLAY_UPDATE_INTERVAL_SECONDS,
+                    log_interval=BOX_LOG_INTERVAL_SECONDS,
+                )
+                print(
+                    "[Mix] Цель изменена, память предыдущей цели очищена: "
+                    + ", ".join(sorted(target_names))
+                )
 
             best_detection, source = detect_target(
                 model, frame, active_class_ids, active_class_names
