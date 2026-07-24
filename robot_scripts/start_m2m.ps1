@@ -442,7 +442,14 @@ docker exec ros curl \
   --output /tmp/m2m-rover-camera.jpg \
   http://127.0.0.1:8091/api/camera/snapshot.jpg
 
-docker exec ros file /tmp/m2m-rover-camera.jpg
+docker exec ros python3 -c '
+path = "/tmp/m2m-rover-camera.jpg"
+size = __import__("os").path.getsize(path)
+header = open(path, "rb").read(3)
+if header != b"\xff\xd8\xff":
+    raise SystemExit("Not a valid JPEG (bad header): " + repr(header))
+print(f"{path}: JPEG image, {size} bytes")
+'
 
 docker exec ros python3 \
   /src/rover_m2m/rover_dispatcher.py \
