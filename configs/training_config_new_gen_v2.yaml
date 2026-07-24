@@ -24,7 +24,7 @@ behaviors:
         strength: 1.0
     keep_checkpoints: 5
     max_steps: 100000000
-    time_horizon: 7000
+    time_horizon: 4000
     summary_freq: 40000
 
 # env_settings:
@@ -86,21 +86,21 @@ environment_parameters:
   # grabSuccessReward must clearly dominate the shaping reward accumulated over an episode —
   # otherwise "careful wandering" could rival an actual successful grab in total reward.
   reward_near_threshold: 1.0
-  reward_distance_near_weight: 0 #6
-  reward_distance_far_weight: 0 #3
+  reward_distance_near_weight: 6
+  reward_distance_far_weight: 3
   reward_step_penalty: 0 #-0.0008
   reward_action_rate_penalty_weight: 0.01
-  reward_facing_weight: 0 #0.014
-  reward_body_facing_weight: 0 #0.03   # separate from reward_facing_weight: rewards squaring the CHASSIS (not the camera) to the ball, active only near the ball (see reward_near_threshold) — needed for a clean grab since the gripper is fixed to the chassis, not the swiveling camera
-  reward_wall_proximity_penalty_weight: 0.0015
-  reward_reverse_penalty_weight: 0 #0.01            # penalty for driving in reverse
+  reward_facing_weight: 0.014
+  reward_body_facing_weight: 0.03   # separate from reward_facing_weight: rewards squaring the CHASSIS (not the camera) to the ball, active only near the ball (see reward_near_threshold) — needed for a clean grab since the gripper is fixed to the chassis, not the swiveling camera
+  reward_wall_proximity_penalty_weight: 0.0007
+  reward_reverse_penalty_weight: 0 # 0.01            # penalty for driving in reverse
   reward_obstacle_collision_enter_penalty: -10  # one-time penalty on contact with a wall/obstacle
-  reward_obstacle_collision_stay_penalty: -0.016 # penalty per physics tick while contact continues
+  reward_obstacle_collision_stay_penalty: 0 # penalty per physics tick while contact continues
   reward_obstacle_collision_terminate: 0   # 1 = hard mode: any obstacle contact ends the episode instead of the soft enter/stay penalties above
   reward_obstacle_terminal_penalty: -50   # only applied when reward_obstacle_collision_terminate is 1
   reward_near_ball_speed_penalty_weight: 0   # penalty for gas the closer the robot gets to the ball (prevents ramming it)
   reward_ball_disturbance_speed_threshold: 0.1   # m/s; ball speed above this (while not held) is treated as "knocked"
-  reward_ball_disturbance_penalty_weight: 2
+  reward_ball_disturbance_penalty_weight: 0 #2
   reward_grab_success: 100.0
   reward_grab_hold_tick: 0 #0.5    # small reward per step of continuous ball hold, before grab_hold_required_ticks is reached
   grab_hold_required_ticks: 25   # consecutive steps the gripper must hold the ball before grab counts as terminal success
@@ -112,7 +112,7 @@ environment_parameters:
   episode_arena_fall_height: -100.0
   episode_max_arena_distance: 20.0
   episode_time_limit: 300
-  episode_timeout_penalty: -15.0
+  episode_timeout_penalty: -2
 
   # --- ArenaGenerator ---
   arena_size_x: 2.7
@@ -125,20 +125,22 @@ environment_parameters:
   arena_zone_buffer_width: 1.4  # must stay > 2 * arena_obstacle_keep_clear_radius (see ArenaGenerator.GetDividerPoint),
                                 # otherwise the guaranteed divider box can spawn too close to the robot/ball
   arena_divider_jitter: 0.3
-  arena_robot_spawn_zone_depth: 0.5  # robot always spawns within this depth of the open (wall-less) edge, not anywhere across sideA
-  arena_ball_wall_bias_depth: 0.3  # ball spawn zone is inset by this much from the neutral-strip side, biasing it a bit closer to the far wall (opposite the open/window side)
+  arena_robot_zone_width: 2.0  # width (X) of the explicit robot spawn zone at its edge (MinZ); obstacles are excluded from this zone
+  arena_robot_spawn_zone_depth: 0.5  # depth (Z, from the robot's edge inward) of the robot spawn zone
+  arena_ball_zone_width: 2.0  # width (X) of the explicit ball spawn zone along the far wall (opposite the window); obstacles are excluded from this zone
+  arena_ball_zone_depth: 1.0  # depth (Z, from the far wall inward) of the ball spawn zone
   arena_min_robot_ball_distance: 3.0
   arena_max_spawn_attempts: 30
   arena_min_obstacles: 4
   arena_max_obstacles: 5
   arena_obstacle_min_size_x: 0.1
   arena_obstacle_min_size_y: 0.3
-  arena_obstacle_min_size_z: 0.15
-  arena_obstacle_max_size_x: 0.4
+  arena_obstacle_min_size_z: 0.3
+  arena_obstacle_max_size_x: 0.2
   arena_obstacle_max_size_y: 0.3
   arena_obstacle_max_size_z: 0.4
   arena_obstacle_keep_clear_radius: 0.6
-  arena_obstacle_min_separation: 0.4
+  arena_obstacle_min_separation: 0.9  
   arena_obstacle_max_placement_attempts: 20
 
   dr_enabled: 1
@@ -183,8 +185,8 @@ environment_parameters:
 
   # YOLO ball detection noise — +- jitter added directly to HorizontalAngle/NormalizedDistance
   # (bounding-box center / monocular size-based distance estimate are never perfectly precise).
-  dr_cam_angle_noise_amplitude: 0.03
-  dr_cam_distance_noise_amplitude: 0.07
+  dr_cam_angle_noise_amplitude: 0.1
+  dr_cam_distance_noise_amplitude: 0.12
 
   # Camera field of view — randomized once per episode, simulating lens/firmware variance between
   # real robot instances. Horizontal FOV keeps SimulatedYoloCamera.horizontalFov (visibility cone)
