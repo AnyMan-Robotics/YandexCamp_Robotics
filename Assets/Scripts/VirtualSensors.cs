@@ -32,7 +32,7 @@ public class VirtualSensors : MonoBehaviour
     private float usMaxDistance = 5.0f;
     private int usRayCount = 5;
     private float usConeAngle = 30f;
-    private float irObstacleDistance = 0.15f;
+    private float irObstacleDistance = 0.29f;
     private float irGripperDistance = 0.08f;
     // Амплитуда +-джиттера порога срабатывания ИК-датчиков (Domain Randomization) — сама амплитуда
     // задаётся раз за эпизод (RobotBrain.ApplyDomainRandomization()), но случайное отклонение от

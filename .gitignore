@@ -110,3 +110,5 @@ InitTestScene*.unity*
 /results/
 
 __pycache__
+.vscode
+Temp

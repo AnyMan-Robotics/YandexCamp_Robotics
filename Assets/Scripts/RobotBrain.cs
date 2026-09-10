@@ -59,32 +59,32 @@ public class RobotBrain : Agent
     // Штраф за газ на подъезде к мячу (растёт по мере приближения к currentDistance=0) — без него
     // distanceReward выгоднее всего максимизировать на полной скорости, что приводит к тому, что
     // робот таранит мяч корпусом вместо аккуратного позиционирования клешни.
-    private float nearBallSpeedPenaltyWeight = 0.05f;
+    private float nearBallSpeedPenaltyWeight = 0.02f;
     // Штраф за "спугнутый" мяч — если мяч не удерживается клешнёй, но при этом быстро движется
     // (робот толкнул его корпусом), а не покоится/катится сам по себе.
-    private float ballDisturbanceSpeedThreshold = 0.3f;
-    private float ballDisturbancePenaltyWeight = 0.05f;
-    private float stepPenalty = -0.01f;
+    private float ballDisturbanceSpeedThreshold = 0f;
+    private float ballDisturbancePenaltyWeight = 0f;
+    private float stepPenalty = -0.0017f;
     private float actionRatePenaltyWeight = 0.02f;
-    private float facingRewardWeight = 0.03f;
+    private float facingRewardWeight = 0.014f;
     // Награда за центрирование КОРПУСА (не камеры) на мяче, растёт по мере приближения — камера
     // вращается на своём сервоприводе независимо от шасси, так что facingRewardWeight выше не
     // гарантирует, что клешня (жёстко закреплённая на корпусе) реально смотрит на мяч к моменту
     // захвата. Активна только внутри nearThreshold (см. CalculateRewards) — вдали от мяча
     // ориентация корпуса не важна и не должна мешать поиску/объезду препятствий.
     private float bodyFacingRewardWeight = 0.03f;
-    private float wallProximityPenaltyWeight = 0.02f;
-    private float reversePenaltyWeight = 0.1f;          // штраф за движение задом, пропорционально газу в минус
-    private float obstacleCollisionEnterPenalty = -0.3f; // разовый штраф в момент касания стены/препятствия
-    private float obstacleCollisionStayPenalty = -0.002f; // штраф за каждый физический тик, пока касание продолжается
+    private float wallProximityPenaltyWeight = 0.003f;
+    private float reversePenaltyWeight = 0.2f;          // штраф за движение задом, пропорционально газу в минус
+    private float obstacleCollisionEnterPenalty = -2f; // разовый штраф в момент касания стены/препятствия
+    private float obstacleCollisionStayPenalty = -0.016f; // штраф за каждый физический тик, пока касание продолжается
     // Жёсткий режим (curriculum): вместо мягкого шейпинга выше — любое касание стены/препятствия
     // сразу завершает эпизод большим штрафом. Выключено по умолчанию, чтобы недообученная политика
     // не обрывала эпизоды почти сразу же, не успевая доучиться захватывать мяч; включается через
     // environment_parameters на поздних lessons curriculum, когда столкновения уже стали редкими.
     private bool obstacleCollisionTerminates = false;
-    private float obstacleTerminalPenalty = -5.0f;
+    private float obstacleTerminalPenalty = -15f;
     private float grabSuccessReward = 40.0f;
-    private float grabHoldTickReward = 0.05f;   // небольшая награда за каждый шаг непрерывного удержания мяча
+    private float grabHoldTickReward = 0.5f;   // небольшая награда за каждый шаг непрерывного удержания мяча
     private int grabHoldRequiredTicks = 25;     // сколько шагов подряд нужно удержать мяч, чтобы засчитать успех
     // Бонус за скорость прохождения — добавляется к grabSuccessReward один раз, в момент терминального
     // успеха, пропорционально доле НЕИЗРАСХОДОВАННОГО времени эпизода (episodeTimeLimit): захват на
@@ -117,14 +117,14 @@ public class RobotBrain : Agent
     // База 0.25 м/с — калибровка под софтверный клэмп MAX_LINEAR=0.25 в
     // gfsx-started/unity_master_team2.py:179 (TrackController.MaxLinearCmd).
     private float drMaxLinearCmdMin = 0.20f;
-    private float drMaxLinearCmdMax = 0.30f;
+    private float drMaxLinearCmdMax = 0.36f;
     private float drDriveSmoothingMin = 5f;
     private float drDriveSmoothingMax = 30f;
-    private float drMotorPwmGainMin = 0.9f;
-    private float drMotorPwmGainMax = 1.1f;
-    private float drTrackFrictionMin = 0.5f;
+    private float drMotorPwmGainMin = 0.85f;
+    private float drMotorPwmGainMax = 1.15f;
+    private float drTrackFrictionMin = 0.35f;
     private float drTrackFrictionMax = 1.0f;
-    private float drIrThresholdAsymmetry = 0.15f;
+    private float drIrThresholdAsymmetry = 0.05f;
     private float drBallMassScaleMin = 0.5f;
     private float drBallMassScaleMax = 2.0f;
     private float drBallScaleMin = 0.8f;
@@ -143,7 +143,7 @@ public class RobotBrain : Agent
     // Изредка (пропущенное эхо) датчик спонтанно репортит тот же "потолок" даже когда истинная
     // дистанция внутри надёжной зоны — независимая от dr_us_reliable_range_* вероятность на
     // КАЖДОЕ физическое считывание (~10Гц, см. SampleCurrentSensors()), не на каждый физический тик.
-    private float drUsDropoutSpikeChance = 0.05f;
+    private float drUsDropoutSpikeChance = 0.1f;
     // Сэмплированная на этот эпизод граница надёжной зоны в той же 0..1 шкале, что и USNormalized
     // (currentUsReliableRangeMeters / usMaxDistanceMeters) — см. ApplyDomainRandomization().
     private float currentUsReliableRangeNormalized = 1f;
@@ -156,16 +156,16 @@ public class RobotBrain : Agent
     // Дальность детекции мяча камерой (Domain Randomization) — не то же самое, что нормировка
     // NormalizedDistance (та фиксирована отдельным sensor_cam_distance_normalization, см.
     // SimulatedYoloCamera.ApplyEnvironmentParameters()). База maxViewDistance = 2.
-    private float drCamDetectionRangeMin = 1.3f;
-    private float drCamDetectionRangeMax = 2.7f;
-    private float drCamTiltMin = -3f;  // град, смещение относительно запечённого в префабе наклона 10°
-    private float drCamTiltMax = 3f;
-    private float drDropoutAngularSpeedThreshold = 30f; // град/с
-    private float drDropoutChance = 0.15f;
+    private float drCamDetectionRangeMin = 0.6f;
+    private float drCamDetectionRangeMax = 2.1f;
+    private float drCamTiltMin = -6f;  // град, смещение относительно запечённого в префабе наклона 10°
+    private float drCamTiltMax = 6f;
+    private float drDropoutAngularSpeedThreshold = 15f; // град/с
+    private float drDropoutChance = 0.25f;
     private int drDropoutMinSteps = 5;
-    private int drDropoutMaxSteps = 15;
-    private int drActionLatencyMinSteps = 8;
-    private int drActionLatencyMaxSteps = 13;
+    private int drDropoutMaxSteps = 50;
+    private int drActionLatencyMinSteps = 5;
+    private int drActionLatencyMaxSteps = 100;
     // Задержка ВХОДЯЩИХ сенсорных данных (УЗ+ИК+камера — на реальном роботе идут по сети с тем же
     // пингом, что и исходящие команды выше) — в тех же "шагах", что и dr_action_latency_*_steps.
     // ВАЖНО: несмотря на название, drActionLatency*Steps тоже считает физические тики, а не
@@ -233,7 +233,7 @@ public class RobotBrain : Agent
     // обучении переопределяется через environment_parameters (debug_logging_enabled, см.
     // LoadEnvironmentParameters()), т.к. билды плеера параметризуются на лету, а не пересобираются
     // под каждый запуск.
-    [SerializeField] private bool debugLogging = true;
+    [SerializeField] private bool debugLogging = false;
 
     private Vector3 episodeStartPosition;
     private Quaternion episodeStartRotation;

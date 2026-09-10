@@ -25,7 +25,7 @@ public class ArenaGenerator : MonoBehaviour
 
     // Arena Bounds. Размер арены по осям X (ширина) и Z (глубина), в метрах. Верхняя грань
     // пола — на высоте transform.position.y.
-    private Vector2 arenaSize = new Vector2(2.7f, 6.5f);
+    private Vector2 arenaSize = new Vector2(5.0f, 6.0f);
     private float floorThickness = 0.2f;
     private float edgeMargin = 0.5f; // отступ от стен, внутри которого спавнятся робот/мяч/препятствия
     private float spawnClearance = 0.05f;
@@ -61,8 +61,8 @@ public class ArenaGenerator : MonoBehaviour
     private int maxSpawnAttempts = 30;
 
     // Obstacles
-    private int minObstacles = 4;
-    private int maxObstacles = 6;
+    private int minObstacles = 6;
+    private int maxObstacles = 10;
     private Vector3 obstacleMinSize = new Vector3(0.1f, 0.3f, 0.15f);
     private Vector3 obstacleMaxSize = new Vector3(0.4f, 0.3f, 0.4f);
     private float obstacleKeepClearRadius = 0.6f;

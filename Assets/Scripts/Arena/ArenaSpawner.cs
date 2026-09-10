@@ -15,8 +15,8 @@ public class ArenaSpawner : MonoBehaviour
 {
     [Tooltip("Префаб одной арены (пол + стены + ArenaGenerator + робот + мяч).")]
     [SerializeField] private GameObject arenaPrefab;
-    [SerializeField] private int rows = 3;
-    [SerializeField] private int columns = 3;
+    [SerializeField] private int rows = 5;
+    [SerializeField] private int columns = 5;
     [Tooltip("Расстояние между центрами соседних арен по X и Z. Должно быть больше размера арены (ArenaGenerator.arenaSize), чтобы копии не пересекались.")]
     [SerializeField] private Vector2 spacing = new Vector2(8f, 9f);
 
